@@ -1,102 +1,100 @@
 # `tk`: shared code for data sites and the pipelines behind them
 
-**Status:** plan, agreed in outline 2026-12-19; nothing is implemented. Written in the njt session from a survey of [ctbk], [hbt], [path], [crashes] and njt (`~/c/hccs/{ctbk,hbt,path,crashes,njt}`). Nothing outside njt has been changed. Paths below are in those repos, so re-check them before lifting anything: other sessions are active there.
+**Status:** agreed 2026-12-19; cut down 2026-12-20, after comparing the code each planned package would replace. `tk-cfw`'s `alerts` and `health` are built; nothing else is. Covers [ctbk], [hbt], [path], [crashes] and njt (`~/c/hccs/{ctbk,hbt,path,crashes,njt}`). Paths below are in those repos, so re-check them before lifting anything: other sessions are active there.
 
-**Goal:** the same look, feel and behavior everywhere, with fixes and features pooled. **Each project keeps its own repo and its own infrastructure**, declared as code wherever possible. What's shared is libraries, pinned by SHA.
+**Goal:** fixes and features made in one project reach the others, without any project giving up control of how it looks or runs. **Each project keeps its own repo and its own infrastructure**, declared as code wherever possible. What's shared is libraries, pinned by SHA.
 
-## Where things stand
+## When to share, and when to copy
 
-| Project | Scheduled by | Alerts | Status page | If its schedule stops |
-|---|---|---|---|---|
-| ctbk | Cloudflare crons, EventBridge, and GHA started on time by its own `ctbk-clock` Worker | On change, with recovery | `/health` | A watchdog notices |
-| hbt | 1 Cloudflare cron | Every run edits one post | None | Nobody is told |
-| path | 1 GHA schedule | Every run edits one post; failures post anew | None | Nobody is told |
-| crashes | 2 GHA schedules, 1 Cloudflare cron | Five separate code paths; no "resolved" | JSON only | Nobody is told |
-| njt | Cloudflare crons | On change, with recovery | `/health` JSON | Nobody is told |
+**Share** when the projects differ only in values they pass in (a schedule, a channel, a list of items), and the code is tricky enough to have bugs.
 
-Two findings that shape what to share first:
-- **GHA's scheduler isn't usable for anything timely.** Median lateness across seven workflows was 4-6 h in October, 7-8 h in November, and 11-14 h in December. ctbk solved this; path and crashes' GHA jobs haven't got the fix.
-- **The same code has been written several times:** six Slack `chat.postMessage` wrappers, two "Polled N×" posts, three GHA failure notices, two ways of starting GHA from a Worker, and five ways of storing alert state.
+**Copy** when it's short, or when the differences are in structure or look. Begin each copy with `Copied from <repo>/<path>@<sha>`. A small script (not written yet) can then list what has changed at the source since, so that keeping up doesn't depend on someone noticing.
 
-## Where shared code goes
+**Undo it** when a shared piece grows options that only one project sets.
 
-**`thrds`** (Python and TS) stays the Slack layer: transport, threads, app manifests. It gains the message patterns that exist more than once:
-- The "Polled N×, last at …" post, edited in place (hbt, path).
-- The GHA failure notice with streaks and recovery, as a reusable action (from ctbk's `.github/actions/slack-notify`).
+Copies do drift without anyone noticing. Found 2026-12-20:
+- Of three multi-selects, only ctbk's closes on Escape, only hbt's opens upward near the foot of the page, and only path's has nested groups.
+- hbt's and njt's tooltips don't open on keyboard focus; path's and ctbk's do.
+- A link naming a section that doesn't exist hides path's and crashes' pages until a 5 s timeout. hbt and njt show them at once.
+- ctbk sets `read_replication` on its D1 databases, to get around `pulumi-cloudflare` ≥ 6.21. crashes' eight don't have it, and its version isn't capped.
 
-**This repo** holds reusable components (UI, pipelines, IaC), not tied to scrapers or to HCCS: any project can depend on it, as on any other library. It's public, so projects outside the org can pin it too. Packages are named `tk-<package>`: `tk-ui`, `tk-cfw` and so on.
+## What's shared here
 
-| Package | Contents | Start from |
+Packages are named for what they do, `tk-<package>`, not for a layer such as "ui" or "site". A consumer depends on a package, not on this repo, so being in one repo costs dependents nothing.
+
+| Package | Contents | Start from | Users |
+|---|---|---|---|
+| `tk-cfw` (TS, for Workers) | `alerts`: rules → change detection → Slack thread. Built | njt `workers/lib/alerts.ts` | njt; crashes next |
+| | `health`: the `/health` format and route. Built | njt `workers/monitor` | njt; crashes next |
+| | `clock`: start this repo's own GHA workflows on time | ctbk `gbfs/clock` | ctbk, path, crashes |
+| `tk-multi-select` (React) | Items, overlapping group sections, nested groups, "only" links; plus ctbk's Escape and item order, and hbt's flip and never-empty | path `www/src/MultiSelect.tsx`, with its e2e tests (`www/e2e/multi-select.spec.ts`); the API in pltly's `specs/controls.md` | path, ctbk, hbt |
+| `tk-tooltip` (React) | Hover, keyboard focus, dismiss; the renderer use-kbd's `SpeedDial` takes | ctbk `www/src/components/Tip.tsx`, path `www/src/Tooltip.tsx` | ctbk, path, hbt, njt |
+| `tk-og` (TS, for Workers) | Drawing link-preview cards: font widths, SVG primitives, rasterizing. The cards themselves stay in each project | path and crashes `www/worker/og/{inter-widths,render,svg}.ts` | path, crashes |
+
+`alerts` and `health` have one certain user, njt. crashes is the test: if it needs options of its own, undo the sharing.
+
+## What goes in another library
+
+| Piece | Where | Why |
 |---|---|---|
-| `cfw` (TS) | `poll`: heartbeat, sampling loop, change detection, tick records | njt `workers/poller`, ctbk `gbfs/worker` |
-| | `health`: snapshot, gap counting, `/health` route | njt `workers/monitor/health.ts`, ctbk `gbfs/api/src/health.ts` |
-| | `alerts`: rules → change detection → Slack thread | njt `workers/lib/alerts.ts`, ctbk `gbfs/api/src/alerts.ts` |
-| | `clock`: start this repo's own GHA workflows on time | ctbk `gbfs/clock`, crashes `njsp-snapshot/src/github.ts` |
-| | `us-fetch`: US-placed fetch proxy | njt `workers/fetcher`, ctbk `gbfs/fetcher` |
-| `ui` (TS) | General React controls, usable without the rest: `MultiSelect` (items, overlapping group sections, nested groups, "only" links), a segmented toggle (`Seg`), tooltips. `react`, `site` and pltly's plot toggles build on it | path `www/src/MultiSelect.tsx`; ctbk's and hbt's ports of path's picker; the API in pltly's `specs/controls.md`, which moves here |
-| `react` (TS) | Status-page components: feed cards, coverage timeline, incident list | ctbk `/health`, `pyrmts-react`'s `<CoverTimeline>` |
-| `site` (TS) | The shell every data site repeats: header, nav, section tracking, themes, tooltips, keyboard actions, link-preview tags and cards | hbt `www/`, njt `www/` (copied from it) |
-| | Maps that zoom on scroll only once clicked, and let go when the page scrolls on | njt `www/src/lib/focusToZoom.ts`; replaces hbt's two copies, in `GeoSankey` and `NycFlowMap` |
-| `pulumi` (Python) | Components for a scraper's footprint (buckets, KV, D1, custom domains) | `ctbk/infra`, `crashes/infra`, njt `infra` |
-| `deploy` | Wrangler deploy stamped with the git SHA, refusing to overwrite newer code | ctbk `gbfs/deploy.sh` |
+| The "Polled N×, last at …" post (hbt, path); the GHA failure notice with streaks and recovery (ctbk `.github/actions/slack-notify`) | `thrds` | It's the Slack layer: transport, threads, app manifests |
+| Hiding the page until it has scrolled to the linked section (`useRevealAtSection`, four copies) | `use-prms/sections` | The scroll spy it works with is there already |
+| URL codec for sets of enums with group codes | `use-prms` (`specs/codes-param-default-groups.md`) | |
+| Plot toggles | `pltly` (`specs/plot-kit.md`) | Only plots use them |
+| AWS Batch stack: roles, ECR repo, queue, job definitions (ctbk `infra/aws_hccs.py`, crashes `batch/infra`) | `dvx` | Both build nearly the same resources, to the names `dvx.batch` expects |
 
-Not all of it is equally shareable:
+## What stays copied, or separate
 
-| Piece | Would use it | Verdict |
-|---|---|---|
-| Alerts on change, in threads | all 5 | Yes, first. njt's version is 60 lines with nothing NJT-specific in it |
-| Starting GHA jobs on time | ctbk, path, crashes | Yes. One config list per project |
-| GHA failure notice | ctbk, path, crashes | Yes, in `thrds` |
-| Site shell | hbt, njt, then others | Yes. njt's tooltip and section-tracking files are identical copies of hbt's |
-| General controls (`ui`) | path, ctbk, hbt, njt; pltly's plot toggles | Yes. path's picker already has two ports (ctbk, hbt), and a fourth use within path (day types) |
-| `/health` | all 5 | The format, page components and gap counting, yes. What counts as healthy stays in each project |
-| Poll loop | ctbk, njt | Last, if at all. The other three check once a day, so there are only two users |
-
-It defines no stacks, Workers or credentials itself. A project's Worker becomes a few lines of its own config around a library call, deployed by that project under its own name. `pyrmts-pulumi` already works this way: it exports components, and the consumer owns the stack.
-
-Why a new repo, rather than adding to one of these:
-- `pyrmts` is about pyramids, which hbt, path and crashes don't have.
-- `thrds` is about chat, and is used by projects that don't scrape anything.
-- `pltly` is about plots, and none of the controls is plot-specific. Its plot toggles depend on `ui`, not the reverse.
-- One multi-package repo keeps `cfw`, `react` and `pulumi` in step, since they share the `/health` format.
-
-A monorepo of the projects themselves would also pool the code, but it would couple their deploys, CI and history for little more than pinned SHAs already give.
+| Piece | Why |
+|---|---|
+| Segmented toggles | Four, with at most 7 lines in common. They differ in kind: native radios, buttons, MUI |
+| Nav, themes | Short, and mostly each site's look |
+| Maps that zoom on scroll only once clicked (njt and hbt `www/src/lib/focusToZoom.ts`) | Short, and still identical. Share it if a third site wants it |
+| US-placed fetch proxy | 11 lines in njt |
+| Cloudflare Pulumi | njt's is 32 lines. A wrapper would need as many options as the resources have |
+| Status pages | ctbk's sections are about GBFS and pyramids, and njt has its own page. The `/health` format is what they share |
+| Poll loop, missed-minute counts | Only ctbk and njt poll every minute, and they judge gaps differently |
+| Deploys stamped with the commit, refusing to overwrite newer code (ctbk `gbfs/deploy.sh`) | Only ctbk has one. Share it when a second project deploys both from CI and by hand |
 
 ## What each project keeps
 
-Its repo, Workers (including its own clock), buckets, Pulumi stack, Cloudflare token, Slack app with a `slack-manifest.yml`, and channel.
+Its repo, Workers (including its own clock), buckets, Pulumi stack, Cloudflare token, Slack app with a `slack-manifest.yml`, and channel. This repo defines no stacks, Workers or credentials: a project's Worker is a few lines of its own config around a library call, deployed by that project under its own name.
 
-## Conventions to settle along the way
+## Which repo
 
-- **`/health` format:** `{"computed_at": …, "checks": [{"id", "ok", "detail"}], …project-specific}`, so the same components and watchdog code work everywhere.
+One multi-package repo, for pieces too small to be worth a repo each. A package moves to its own when it needs its own roadmap: there's one session per repo, so work on packages that share one queues up. Existing SHA pins keep working after a move. `thrds`, `pyrmts`, `pltly`, `use-prms` and `use-kbd` each have a purpose and users of their own, and stay as they are.
+
+## Why path and crashes need the clock
+
+GHA's scheduler isn't usable for anything timely. Median lateness across seven workflows was 4-6 h in October, 7-8 h in November, and 11-14 h in December. ctbk solved this with a Worker whose cron starts them; path and crashes haven't got the fix.
+
+## Conventions
+
+- **`/health` format:** `{"computed_at": …, "checks": [{"id", "ok", "detail"}], …project-specific}`, so the same watchdog code works everywhere.
 - **Secret names:** the same thing goes by several names now. Use `CLOUDFLARE_API_TOKEN`, `R2_ACCESS_KEY_ID` / `R2_SECRET_ACCESS_KEY` and `SLACK_BOT_TOKEN`.
 - **Slack channel:** a plain config value, since it isn't secret.
 - **GHA runners:** pin `ubuntu-24.04`. `ubuntu-latest` changing versions cost crashes a daily snapshot.
+- **License:** MIT.
 
 ## Order
 
-1. **Extract `cfw`'s `alerts` and `health` from njt and ctbk**, with njt as its first user. njt's versions are small, tested, and were written with nothing NJT-specific in the parts to be shared.
-2. **path:** add a clock and the shared failure notice. Smallest change, biggest gain.
-3. **`react` status page**, from ctbk's; njt is its second user.
-4. **hbt and crashes:** replace their Slack and dispatch code. crashes has the most to delete.
-5. **`site`**, from hbt's and njt's.
-6. **ctbk:** swap its originals for the library, last, since it's the most complex and works today.
+Take one package through to a consumer pinning it before starting the next. Each adoption is a spec in the consuming project's own `specs/`.
 
-`ui` depends on none of the above and can go any time: path's `MultiSelect` is ready to lift, with e2e tests (`www/e2e/multi-select.spec.ts`). Its URL codec (set-of-enums codes with a default other than "all", and group codes like `e` = Saturday + Sunday) goes to use-prms as `codesParam` options instead (`~/c/js/use-prms/specs/codes-param-default-groups.md`).
+1. **`tk-cfw`'s `alerts` and `health`:** built. Next, njt pins it.
+2. **`tk-cfw`'s `clock`:** path first. Smallest change, biggest gain.
+3. **`tk-multi-select`**, then **`tk-tooltip`**.
+4. **crashes:** `clock`, then `alerts`.
+5. **`tk-og`.**
 
-Each step is a spec in the consuming project's own `specs/`.
+## Built so far
 
-## First session
+- The pnpm workspace, under `js/`, modeled on [pyrmts]. CI tests and builds on every push to `main`, and publishes to the `dist` branch only what passed. Consumers pin with `&path:/js/packages/<package>`.
+- `tk-cfw`'s `alerts` and `health` ([README](../js/packages/tk-cfw/README.md)). What changed from njt's version on the way:
+  - **Removed or renamed rules:** one that was firing stayed in the state forever. Now its thread gets resolved, as ctbk already did.
+  - **`checks`:** they come from the alert rules, so a project gets the shared `/health` format without writing anything new.
+  - **Bucket types:** only the R2 methods that are used, so any version of `@cloudflare/workers-types` fits.
 
-1. Commit this spec as is, then set up the workspace. [pyrmts] is the model: pnpm packages under `js/packages/`, uv ones under `python/`, and a GHA workflow that publishes built packages to a `dist` branch, which consumers pin by SHA with `&path:/js/packages/<package>`.
-2. Lift one small package end to end, through to one consumer pinning it, before starting a second. Either is ready:
-   - `tk-cfw`'s `alerts` and `health`, from njt's `workers/lib/alerts.ts` and `workers/monitor/health.ts`, with njt as the first user.
-   - `tk-site`'s click-to-zoom, from njt's `www/src/lib/focusToZoom.ts`. It's one file that needs only MapLibre. hbt is the user that gains most, since it replaces two copies that have drifted apart.
-
-## To decide
-
-- **License.** None of the source repos has one. Without it, people outside these projects can read this code but have no clear right to reuse it. The pyrmts packages say MIT in their `package.json`.
-- **`react` and `ui` both hold React components.** A clearer name for the first would be `tk-health` or `tk-status`.
+Before a package here depends on another: on `dist`, such a dependency names the branch, not a SHA (as in pyrmts). Pinning one package doesn't pin its sibling; only the consumer's lockfile does. Fix that first.
 
 [pyrmts]: https://github.com/runsascoded/pyrmts
 [ctbk]: https://github.com/hudcostreets/ctbk.dev

@@ -2,27 +2,52 @@
 
 > Toolkit: shared pieces for small data sites and the pipelines behind them.
 
-Building blocks that kept getting copied between [Hudson County Complete Streets][hccs] projects: web controls, site layout, status pages, alerts, scraper plumbing and infrastructure components. None of it is specific to those projects, so anything can use it.
+Small packages for things that kept getting copied between [Hudson County Complete Streets][hccs] projects, and fixed in one copy but not the others. None of it is specific to those projects, so anything can use it.
 
 Each project that uses it keeps its own repo, infrastructure and credentials. This repo only holds libraries, and consumers pin them by commit.
 
-**Status:** just started. Nothing here is ready to use yet.
+**Status:** just started. [`tk-cfw`] is the first package; the rest are planned.
 
-## Planned packages
+## Packages
 
 | Package | What's in it |
 |---|---|
-| `tk-ui` | General React controls: multi-select, segmented toggle, tooltips |
-| `tk-site` | The shell every data site repeats: header, nav, section tracking, themes, link previews, maps that zoom on scroll only once clicked |
-| `tk-react` | Status-page components: feed cards, coverage timeline, incident list |
-| `tk-cfw` | For Cloudflare Workers: alerts when something changes, health checks, starting GitHub Actions jobs on time, polling |
-| `tk-pulumi` | Pulumi components for a scraper's buckets, KV, D1 and domains |
-| `tk-deploy` | Wrangler deploys stamped with the commit, which refuse to overwrite newer code |
+| [`tk-cfw`] | For Cloudflare Workers: Slack alerts when something breaks or recovers, and a `/health` endpoint. Planned: starting GitHub Actions jobs on time |
+| `tk-multi-select` | Planned. A React dropdown of checkboxes, with groups that can overlap and an "only" link per row |
+| `tk-tooltip` | Planned. A React tooltip that also opens on keyboard focus |
+| `tk-og` | Planned. Drawing link-preview images in a Worker |
+
+[What's shared, what isn't, and why][plan]
+
+## Installing
+
+Built packages are on the [`dist`] branch. Pin one by commit, in `package.json`:
+
+```json
+"tk-cfw": "https://github.com/hudcostreets/tk#<dist commit>&path:/js/packages/tk-cfw"
+```
+
+Each [CI run] that changes a package prints the line to copy.
+
+## Developing
+
+TypeScript packages are a pnpm workspace under `js/`:
+
+```bash
+cd js
+pnpm install
+pnpm typecheck  # also builds `dist/`
+pnpm test
+```
 
 ## Used by
 
 Planned: [ctbk], [hudson-transit], [path], [nj-crashes].
 
+[`tk-cfw`]: js/packages/tk-cfw
+[plan]: specs/initial.md
+[`dist`]: https://github.com/hudcostreets/tk/tree/dist
+[CI run]: https://github.com/hudcostreets/tk/actions/workflows/ci.yml
 [hccs]: https://hudcostreets.org
 [ctbk]: https://github.com/hudcostreets/ctbk.dev
 [hudson-transit]: https://github.com/hudcostreets/hudson-transit
