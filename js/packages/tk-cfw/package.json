@@ -1,0 +1,23 @@
+{
+  "name": "tk-cfw",
+  "version": "0.0.0",
+  "description": "For Cloudflare Workers: alerts when something changes, and health checks.",
+  "type": "module",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist",
+    "src"
+  ],
+  "sideEffects": false,
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/hudcostreets/tk.git",
+    "directory": "js/packages/tk-cfw"
+  }
+}
