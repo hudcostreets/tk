@@ -15,6 +15,7 @@ Each project that uses it keeps its own repo, infrastructure and credentials. Th
 | [`tk-cfw`] | For Cloudflare Workers: Slack alerts when something breaks or recovers, and a `/health` endpoint. Planned: starting GitHub Actions jobs on time |
 | `tk-multi-select` | Planned. A React dropdown of checkboxes, with groups that can overlap and an "only" link per row |
 | `tk-tooltip` | Planned. A React tooltip that also opens on keyboard focus |
+| `tk-toggle` | Planned. A React row of buttons where exactly one is on |
 | `tk-og` | Planned. Drawing link-preview images in a Worker |
 
 [What's shared, what isn't, and why][plan]

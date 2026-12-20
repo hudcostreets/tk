@@ -24,14 +24,30 @@ Packages are named for what they do, `tk-<package>`, not for a layer such as "ui
 
 | Package | Contents | Start from | Users |
 |---|---|---|---|
-| `tk-cfw` (TS, for Workers) | `alerts`: rules → change detection → Slack thread. Built | njt `workers/lib/alerts.ts` | njt; crashes next |
-| | `health`: the `/health` format and route. Built | njt `workers/monitor` | njt; crashes next |
+| `tk-cfw` (TS, for Workers) | `alerts`: rules → change detection → Slack thread. Built | njt `workers/lib/alerts.ts` | njt; then crashes, hbt |
+| | `health`: the `/health` format and route. Built | njt `workers/monitor` | njt; then any that add a `/health` |
 | | `clock`: start this repo's own GHA workflows on time | ctbk `gbfs/clock` | ctbk, path, crashes |
 | `tk-multi-select` (React) | Items, overlapping group sections, nested groups, "only" links; plus ctbk's Escape and item order, and hbt's flip and never-empty | path `www/src/MultiSelect.tsx`, with its e2e tests (`www/e2e/multi-select.spec.ts`); the API in pltly's `specs/controls.md` | path, ctbk, hbt |
 | `tk-tooltip` (React) | Hover, keyboard focus, dismiss; the renderer use-kbd's `SpeedDial` takes | ctbk `www/src/components/Tip.tsx`, path `www/src/Tooltip.tsx` | ctbk, path, hbt, njt |
+| `tk-toggle` (React) | A row of joined buttons, exactly one on: text or icons, a tooltip per option, disabled options. Arrow keys work, as njt's do through native radios. Colors come from CSS variables | hbt `www/src/components/Toggle.tsx`, njt `www/src/components/Segmented.tsx` | hbt, path, ctbk, njt; pltly's plot toggles |
 | `tk-og` (TS, for Workers) | Drawing link-preview cards: font widths, SVG primitives, rasterizing. The cards themselves stay in each project | path and crashes `www/worker/og/{inter-widths,render,svg}.ts` | path, crashes |
 
-`alerts` and `health` have one certain user, njt. crashes is the test: if it needs options of its own, undo the sharing.
+### Slack messages
+
+Every project posts to Slack, but the messages are of four kinds, and only the first is `tk-cfw`'s:
+
+| Kind | Who | Shared as |
+|---|---|---|
+| Something is broken, then fixed | njt, ctbk; crashes (stale source, failing ticks, late daily); hbt (page unreachable or changed) | `tk-cfw`'s `alerts` |
+| A GHA job failed | ctbk, path, crashes | One action, in `thrds` |
+| Still watching, nothing new | hbt, path | `thrds` |
+| News: new data, a report published, a rollback | hbt, path, crashes | Each project's own |
+
+crashes' and hbt's alerts never say when the problem is over, and hbt's repeat with every failed check; `alerts` would fix both. crashes is the test: its state is in KV, so it would call `runRules` directly. If it needs options of its own, undo the sharing. ctbk's has grown severities, locking and a monthly report, so it stays separate.
+
+### `/health`
+
+Only ctbk and njt have a status page, and the pages are about their own feeds. What's worth sharing is the format, so that one small list of checks, or one watchdog, works for any project. Only ctbk is told if its own monitoring stops.
 
 ## What goes in another library
 
@@ -40,14 +56,13 @@ Packages are named for what they do, `tk-<package>`, not for a layer such as "ui
 | The "Polled N×, last at …" post (hbt, path); the GHA failure notice with streaks and recovery (ctbk `.github/actions/slack-notify`) | `thrds` | It's the Slack layer: transport, threads, app manifests |
 | Hiding the page until it has scrolled to the linked section (`useRevealAtSection`, four copies) | `use-prms/sections` | The scroll spy it works with is there already |
 | URL codec for sets of enums with group codes | `use-prms` (`specs/codes-param-default-groups.md`) | |
-| Plot toggles | `pltly` (`specs/plot-kit.md`) | Only plots use them |
+| Plot toggles: mode, #/%, labels | `pltly` (`specs/plot-kit.md`) | Only plots use them. They wrap `tk-toggle` |
 | AWS Batch stack: roles, ECR repo, queue, job definitions (ctbk `infra/aws_hccs.py`, crashes `batch/infra`) | `dvx` | Both build nearly the same resources, to the names `dvx.batch` expects |
 
 ## What stays copied, or separate
 
 | Piece | Why |
 |---|---|
-| Segmented toggles | Four, with at most 7 lines in common. They differ in kind: native radios, buttons, MUI |
 | Nav, themes | Short, and mostly each site's look |
 | Maps that zoom on scroll only once clicked (njt and hbt `www/src/lib/focusToZoom.ts`) | Short, and still identical. Share it if a third site wants it |
 | US-placed fetch proxy | 11 lines in njt |
@@ -80,9 +95,9 @@ GHA's scheduler isn't usable for anything timely. Median lateness across seven w
 
 Take one package through to a consumer pinning it before starting the next. Each adoption is a spec in the consuming project's own `specs/`.
 
-1. **`tk-cfw`'s `alerts` and `health`:** built. Next, njt pins it.
+1. **`tk-cfw`'s `alerts` and `health`:** published. njt's `specs/tk-alerts-health.md` has the steps to pin it.
 2. **`tk-cfw`'s `clock`:** path first. Smallest change, biggest gain.
-3. **`tk-multi-select`**, then **`tk-tooltip`**.
+3. **`tk-multi-select`**, then **`tk-tooltip`** and **`tk-toggle`**, which uses it.
 4. **crashes:** `clock`, then `alerts`.
 5. **`tk-og`.**
 
@@ -94,7 +109,7 @@ Take one package through to a consumer pinning it before starting the next. Each
   - **`checks`:** they come from the alert rules, so a project gets the shared `/health` format without writing anything new.
   - **Bucket types:** only the R2 methods that are used, so any version of `@cloudflare/workers-types` fits.
 
-Before a package here depends on another: on `dist`, such a dependency names the branch, not a SHA (as in pyrmts). Pinning one package doesn't pin its sibling; only the consumer's lockfile does. Fix that first.
+Before a package here depends on another (`tk-toggle` on `tk-tooltip` will be the first): on `dist`, such a dependency names the branch, not a SHA (as in pyrmts). Pinning one package doesn't pin its sibling; only the consumer's lockfile does. Fix that first.
 
 [pyrmts]: https://github.com/runsascoded/pyrmts
 [ctbk]: https://github.com/hudcostreets/ctbk.dev
