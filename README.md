@@ -13,7 +13,7 @@ Each project that uses it keeps its own repo, infrastructure and credentials. Th
 | Package | What's in it |
 |---|---|
 | [`tk-cfw`] | For Cloudflare Workers: Slack alerts when something breaks or recovers, a `/health` endpoint, and a clock that starts GitHub Actions workflows on time |
-| `tk-multi-select` | Planned. A React dropdown of checkboxes, with groups that can overlap and an "only" link per row |
+| [`tk-multi-select`] | A React dropdown of checkboxes, with groups that can overlap or nest, an "only" button per row, and a choice of what unchecking the last item does |
 | `tk-tooltip` | Planned. A React tooltip that also opens on keyboard focus |
 | `tk-toggle` | Planned. A React row of buttons where exactly one is on |
 | `tk-og` | Planned. Drawing link-preview images in a Worker |
@@ -39,13 +39,15 @@ cd js
 pnpm install
 pnpm typecheck  # also builds `dist/`
 pnpm test
+cd demo && pnpm dev  # http://localhost:5445: each component, in each of its settings
 ```
 
 ## Used by
 
-Planned: [ctbk], [hudson-transit], [path], [nj-crashes].
+[njt] (`tk-cfw`). Planned: [ctbk], [hudson-transit], [path], [nj-crashes].
 
 [`tk-cfw`]: js/packages/tk-cfw
+[`tk-multi-select`]: js/packages/tk-multi-select
 [plan]: specs/initial.md
 [`dist`]: https://github.com/hudcostreets/tk/tree/dist
 [CI run]: https://github.com/hudcostreets/tk/actions/workflows/ci.yml
@@ -54,3 +56,4 @@ Planned: [ctbk], [hudson-transit], [path], [nj-crashes].
 [hudson-transit]: https://github.com/hudcostreets/hudson-transit
 [path]: https://github.com/hudcostreets/path
 [nj-crashes]: https://github.com/hudcostreets/nj-crashes
+[njt]: https://github.com/hudcostreets/njt

@@ -9,7 +9,7 @@
     "build": "tsc -b",
     "clean": "rm -rf packages/*/dist packages/*/*.tsbuildinfo",
     "test": "vitest run",
-    "typecheck": "tsc -b && tsc -p tsconfig.test.json"
+    "typecheck": "tsc -b && for p in packages/*/tsconfig.test.json demo; do tsc -p $p || exit 1; done"
   },
   "devDependencies": {
     "@cloudflare/workers-types": "^4.20260702.1",

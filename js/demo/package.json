@@ -1,0 +1,24 @@
+{
+  "name": "tk-demo",
+  "private": true,
+  "description": "Each package's components, in each of their settings: `pnpm dev`, then http://localhost:5445.",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "clean": "rm -rf node_modules/.vite dist"
+  },
+  "dependencies": {
+    "@floating-ui/react": "^0.27.20",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "tk-multi-select": "workspace:*"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.12",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^6.3.1",
+    "vite": "^8.4.4"
+  }
+}

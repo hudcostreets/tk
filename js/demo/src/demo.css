@@ -1,0 +1,40 @@
+:root {
+  color-scheme: light dark;
+  font-family: system-ui, sans-serif;
+  color: CanvasText;
+  background: Canvas;
+}
+main {
+  max-width: 48rem;
+  margin: 0 auto;
+  padding: 1rem;
+}
+section {
+  margin: 1.5rem 0;
+}
+h2 {
+  margin-bottom: 0.25rem;
+  font-size: 1.1rem;
+}
+p {
+  margin: 0.25rem 0 0.5rem;
+  opacity: 0.8;
+}
+.row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem;
+}
+.spacer {
+  height: 60vh;
+}
+.tip {
+  z-index: 2000;
+  max-width: 16rem;
+  padding: 0.3em 0.6em;
+  font-size: 0.8rem;
+  color: Canvas;
+  background: CanvasText;
+  border-radius: 4px;
+}

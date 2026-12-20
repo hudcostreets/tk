@@ -131,6 +131,13 @@ Take one package through to a consumer pinning it before starting the next. Each
 ## Built so far
 
 - The pnpm workspace, under `js/`, modeled on [pyrmts]. CI tests and builds on every push to `main`, and publishes to the `dist` branch only what passed. Consumers pin with `&path:/js/packages/<package>`.
+- `tk-multi-select` ([README](../js/packages/tk-multi-select/README.md)), and `js/demo`, a page showing each package's settings (port 5445). What changed from path's version on the way:
+  - **`empty`**: `'all'`, `'lock'` or `'allow'`. The top row is a tri-state "All …" checkbox in every mode.
+  - **A button and a portal** instead of `<details>`, positioned by Floating UI: Escape, outside clicks, flipping upward, focus moving in and back, and no clipping by an ancestor's `overflow`.
+  - **"only" is a button**, and the button's name includes `label`.
+  - **CSS variables** with defaults from `color-scheme`, instead of each project's own stylesheet.
+  - **`Tip`** for a tip per item (disky), passed in, so this doesn't depend on `tk-tooltip`.
+  - path's e2e tests find rows by `.station-dropdown` and `.solo-link`, which are gone. Its adoption should move them to roles and labels.
 - `tk-cfw`'s `clock`. What changed from ctbk's version on the way:
   - **Inputs and branch**, from disky's. path's `daily.yml` does a dry run unless told otherwise, so without inputs it would have been started on time every day and done nothing.
   - **Malformed schedules** fail when the Worker starts, not on every tick.
