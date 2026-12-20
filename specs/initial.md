@@ -124,7 +124,7 @@ Take one package through to a consumer pinning it before starting the next. Each
 
 1. **`tk-cfw`'s `alerts` and `health`:** done. njt has pinned it since 2026-12-20.
 2. **`tk-cfw`'s `clock`:** published. path first: smallest change, biggest gain. Its `specs/tk-clock.md` has the steps.
-3. **`tk-multi-select`**, then **`tk-tooltip`** and **`tk-toggle`**, which uses it.
+3. **`tk-multi-select`:** published. path first, as the source: its `specs/tk-multi-select.md` has the steps, and its e2e tests check the result. Then ctbk, hbt, disky. Then **`tk-tooltip`** and **`tk-toggle`**.
 4. **crashes:** `clock`, then `alerts`.
 5. **`tk-og`.**
 
