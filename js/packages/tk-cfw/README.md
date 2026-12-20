@@ -1,6 +1,6 @@
 # `tk-cfw`
 
-Pieces for [Cloudflare Workers][workers] that watch something on a cron: Slack alerts when it breaks or recovers, and a `/health` endpoint. No dependencies.
+Pieces for [Cloudflare Workers][workers] that run on a cron and watch something: [Slack alerts](#alerts) when it breaks or recovers, and a [`/health`](#health) endpoint. Also a [clock](#clock) that starts GitHub workflows on time. No dependencies.
 
 ```ts
 import { SlackClient } from '@open-athena/thrds'
@@ -44,5 +44,31 @@ Every project's `/health` has the same two fields, plus whatever it adds, so tha
 ```
 
 `withChecks` fills in `checks` from the alert rules: `detail` is the rule's message when it fails, and its `description` when it passes. If `computed_at` is old, the cron has stopped.
+
+## Clock
+
+GitHub starts `schedule:` workflows hours late when it's busy, and skips some. A Worker's cron runs on the minute, so let one start them:
+
+```ts
+import { SlackClient } from '@open-athena/thrds'
+import { clock, slackSync } from 'tk-cfw'
+
+const start = clock({
+  repo: 'me/my-repo',
+  jobs: [{ workflow: 'daily.yml', cron: '0 10 * * *', inputs: { dry_run: 'false' } }],
+})
+
+export default {
+  scheduled: async (controller, { GH_DISPATCH_TOKEN, SLACK_BOT_TOKEN }) => {
+    const slack = new SlackClient({ token: SLACK_BOT_TOKEN, channel: 'C0123456789' })
+    await start(controller, { token: GH_DISPATCH_TOKEN, sync: slackSync(slack) })
+  },
+} satisfies ExportedHandler<{ GH_DISPATCH_TOKEN: string; SLACK_BOT_TOKEN: string }>
+```
+
+- **Worker cron:** `crons = ["* * * * *"]`, whatever the jobs' own times are. Don't copy those into `wrangler.toml`: Cloudflare counts days of the week from Sunday = 1, and GitHub from Sunday = 0.
+- **Token:** a fine-grained one, for that repo only, with "Actions: read and write". If the Slack message says `HTTP 401: Bad credentials`, it has probably expired.
+- **Inputs:** a workflow started this way gets its inputs' defaults, unlike one started by `schedule:`. If those defaults are for manual runs, such as a dry run, set them here.
+- **Keep the workflow's `schedule:`** as a fallback if running twice is harmless. Give it a `concurrency` group, so that the late run waits its turn.
 
 [workers]: https://developers.cloudflare.com/workers/
