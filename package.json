@@ -1,0 +1,9 @@
+{
+  "name": "tk-dist",
+  "private": true,
+  "description": "Built packages, under js/packages/. Pin one by SHA: see the README on main.",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/hudcostreets/tk.git"
+  }
+}
