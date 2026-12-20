@@ -14,7 +14,9 @@
 
 Copies do drift without anyone noticing. Found 2026-12-20:
 - Of four multi-selects, ctbk's and disky's close on Escape, hbt's and disky's open upward near the foot of the page, and only path's has nested groups.
+- The "only" links in path's, ctbk's and hbt's can't be reached by keyboard. disky's are buttons, so they can.
 - hbt's and njt's tooltips don't open on keyboard focus; path's, ctbk's, disky's and awair's do.
+- ctbk's `Radios` gives each option its own `name`, so arrow keys don't move between them. crashes' version of the same component fixed that.
 - A link naming a section that doesn't exist hides path's and crashes' pages until a 5 s timeout. hbt and njt show them at once.
 - ctbk sets `read_replication` on its D1 databases, to get around `pulumi-cloudflare` ≥ 6.21. crashes' eight don't have it, and its version isn't capped.
 
@@ -27,14 +29,29 @@ Packages are named for what they do, `tk-<package>`, not for a layer such as "ui
 | `tk-cfw` (TS, for Workers) | `alerts`: rules → change detection → Slack thread. Built | njt `workers/lib/alerts.ts` | njt; then crashes, hbt |
 | | `health`: the `/health` format and route. Built | njt `workers/monitor` | njt; then any that add a `/health` |
 | | `clock`: start GHA workflows on time. Built | ctbk `gbfs/clock`, disky `infra/cf/cron-dispatch` | path next; then crashes, ctbk, disky (which has two) |
-| `tk-multi-select` (React) | Items, overlapping group sections, nested groups, "only" links; plus ctbk's Escape and item order, and hbt's flip and never-empty | path `www/src/MultiSelect.tsx`, with its e2e tests (`www/e2e/multi-select.spec.ts`); the API in pltly's `specs/controls.md` | path, ctbk, hbt, disky |
-| `tk-tooltip` (React) | Hover, keyboard focus, dismiss; the renderer use-kbd's `SpeedDial` takes; disky's grouping, which swaps tips at once between neighbors | ctbk `www/src/components/Tip.tsx`, path `www/src/Tooltip.tsx`, disky `site/src/Tooltip.tsx` | ctbk, path, hbt, njt, disky, awair |
+| `tk-multi-select` (React) | Items, overlapping group sections, nested groups, "only" links; plus ctbk's Escape and item order, hbt's flip, and disky's never-empty (below) | path `www/src/MultiSelect.tsx`, with its e2e tests (`www/e2e/multi-select.spec.ts`); the API in pltly's `specs/controls.md` | path, ctbk, hbt, disky |
+| `tk-tooltip` (React) | Hover, keyboard focus, dismiss; tips the pointer can move into; the renderer use-kbd's `SpeedDial` takes | ctbk `www/src/components/Tip.tsx` | ctbk, path, hbt, njt, awair, disky's `fleet` |
 | `tk-toggle` (React) | A row of joined buttons, exactly one on. Native radios underneath (below): text or icons, a tooltip per option, disabled options. Colors come from CSS variables | njt `www/src/components/Segmented.tsx`, for the markup; hbt `www/src/components/Toggle.tsx`, for the features | hbt, path, ctbk, njt, disky; pltly's plot toggles |
 | `tk-og` (TS, for Workers) | Drawing link-preview cards: font widths, text fitting, rasterizing. The cards themselves stay in each project | disky `packages/pages-kit/src/og/{interMetrics,text,render}.ts`, which path's and crashes' `www/worker/og/` began as copies of | disky, path, crashes |
 
+### What differs on purpose, and what doesn't
+
+Code lines, without comments, CSS or call sites. "After" is an estimate.
+
+| | Differs on purpose | Differs by accident | Lines |
+|---|---|---|---|
+| Multi-select | What's listed (groups, colors, links, a tip per row) and the button's text | Escape, flipping, item order, keyboard access to "only", what unchecking everything does | 490 in 4 → ~200 |
+| Tooltip | disky's site: click to pin (16 uses), a table cell as the target (11 uses) | Delay (0-120 ms), default side, arrow, keyboard focus | 373 in 6 → ~90 |
+| Toggle | Text or icons; joined buttons or plain dots, which is only CSS | Markup, and so the keyboard and screen readers | ~290 in 6, plus disky's 11 by hand → ~60 |
+
+- **One component each, no separate hooks.** `@floating-ui/react` already is the tooltip's logic, and the browser is the toggle's. Only the multi-select has rules of its own (groups, "only", order). They're pure functions, tested without a browser.
+- **Content is passed in, and look is CSS variables.** A behavior gets an option only if two projects need it to differ.
+- **Multi-select: unchecking the last item goes back to all.** disky's does this, and so do path's station and crossing pickers, since an empty selection means "all" there. (It also leaves path's "Deselect All" doing nothing on them.) hbt's locks the last item; ctbk's days and path's day types allow none, which leaves nothing to chart. One rule for all needs no option. The top row is then "All", disabled when everything is checked.
+- **disky's site keeps its own tooltip.** Nobody else pins or targets cells. crashes' stays too, while it's on MUI.
+
 ### `tk-toggle`: native radios
 
-A `<fieldset>` of `<input type="radio">`s, each laid invisibly over its `<label>`, as njt does. Arrow keys, a single tab stop, and "2 of 3, selected" in screen readers then come from the browser. ctbk's and disky's are buttons with `role="radio"`, which announces a radio group but leaves out the arrow keys; hbt's and path's announce separate on/off buttons.
+A `<fieldset>` of `<input type="radio">`s, each laid invisibly over its `<label>`, as njt does. Arrow keys, a single tab stop, and "2 of 3, selected" in screen readers then come from the browser. ctbk's `Seg` and disky's are buttons with `role="radio"`, which announces a radio group but leaves out the arrow keys; hbt's and path's announce separate on/off buttons.
 
 - `name` comes from `useId`: two groups on a page that share one act as one group.
 - An arrow key selects as it moves. Where a change is slow to apply, the page should debounce it.
@@ -105,8 +122,8 @@ GHA's scheduler isn't usable for anything timely. Median lateness across seven w
 
 Take one package through to a consumer pinning it before starting the next. Each adoption is a spec in the consuming project's own `specs/`.
 
-1. **`tk-cfw`'s `alerts` and `health`:** published. njt's `specs/tk-alerts-health.md` has the steps to pin it.
-2. **`tk-cfw`'s `clock`:** built. path first: smallest change, biggest gain.
+1. **`tk-cfw`'s `alerts` and `health`:** done. njt has pinned it since 2026-12-20.
+2. **`tk-cfw`'s `clock`:** published. path first: smallest change, biggest gain. Its `specs/tk-clock.md` has the steps.
 3. **`tk-multi-select`**, then **`tk-tooltip`** and **`tk-toggle`**, which uses it.
 4. **crashes:** `clock`, then `alerts`.
 5. **`tk-og`.**
