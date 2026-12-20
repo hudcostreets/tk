@@ -10,13 +10,13 @@
 
 **Copy** when it's short, or when the differences are in structure or look. Begin each copy with `Copied from <repo>/<path>@<sha>`. A small script (not written yet) can then list what has changed at the source since, so that keeping up doesn't depend on someone noticing.
 
-**Undo it** when a shared piece grows options that only one project sets.
+**Alternatives are welcome**, even with one user so far, if another project could plausibly want them: a new project then picks from a menu of reference implementations (lock the last item, or go back to all). **Undo it** when an option is one project's quirk, or when the options interact so much that the bugs move into them.
 
 Copies do drift without anyone noticing. Found 2026-12-20:
 - Of four multi-selects, ctbk's and disky's close on Escape, hbt's and disky's open upward near the foot of the page, and only path's has nested groups.
 - The "only" links in path's, ctbk's and hbt's can't be reached by keyboard. disky's are buttons, so they can.
 - hbt's and njt's tooltips don't open on keyboard focus; path's, ctbk's, disky's and awair's do.
-- ctbk's `Radios` gives each option its own `name`, so arrow keys don't move between them. crashes' version of the same component fixed that.
+- ctbk's `Radios` has given each option its own `name` since its first commit (2025-12-21), so arrow keys don't move between them, each is a tab stop, and a screen reader says "1 of 1". crashes' version of the same component fixed that.
 - A link naming a section that doesn't exist hides path's and crashes' pages until a 5 s timeout. hbt and njt show them at once.
 - ctbk sets `read_replication` on its D1 databases, to get around `pulumi-cloudflare` ≥ 6.21. crashes' eight don't have it, and its version isn't capped.
 
@@ -29,8 +29,8 @@ Packages are named for what they do, `tk-<package>`, not for a layer such as "ui
 | `tk-cfw` (TS, for Workers) | `alerts`: rules → change detection → Slack thread. Built | njt `workers/lib/alerts.ts` | njt; then crashes, hbt |
 | | `health`: the `/health` format and route. Built | njt `workers/monitor` | njt; then any that add a `/health` |
 | | `clock`: start GHA workflows on time. Built | ctbk `gbfs/clock`, disky `infra/cf/cron-dispatch` | path next; then crashes, ctbk, disky (which has two) |
-| `tk-multi-select` (React) | Items, overlapping group sections, nested groups, "only" links; plus ctbk's Escape and item order, hbt's flip, and disky's never-empty (below) | path `www/src/MultiSelect.tsx`, with its e2e tests (`www/e2e/multi-select.spec.ts`); the API in pltly's `specs/controls.md` | path, ctbk, hbt, disky |
-| `tk-tooltip` (React) | Hover, keyboard focus, dismiss; tips the pointer can move into; the renderer use-kbd's `SpeedDial` takes | ctbk `www/src/components/Tip.tsx` | ctbk, path, hbt, njt, awair, disky's `fleet` |
+| `tk-multi-select` (React) | Items, overlapping group sections, nested groups, "only" links; plus ctbk's Escape and item order, hbt's flip, and a choice of what unchecking the last item does (below) | path `www/src/MultiSelect.tsx`, with its e2e tests (`www/e2e/multi-select.spec.ts`); the API in pltly's `specs/controls.md`, which this replaces | path, ctbk, hbt, disky |
+| `tk-tooltip` (React) | Hover, keyboard focus, dismiss; the renderer use-kbd's `SpeedDial` takes. Options: tips the pointer can move into (ctbk), click to pin open (disky), a table cell as the target, and neighbors swapping at once (disky) | ctbk `www/src/components/Tip.tsx`, disky `site/src/Tooltip.tsx` | ctbk, path, hbt, njt, awair, disky |
 | `tk-toggle` (React) | A row of joined buttons, exactly one on. Native radios underneath (below): text or icons, a tooltip per option, disabled options. Colors come from CSS variables | njt `www/src/components/Segmented.tsx`, for the markup; hbt `www/src/components/Toggle.tsx`, for the features | hbt, path, ctbk, njt, disky; pltly's plot toggles |
 | `tk-og` (TS, for Workers) | Drawing link-preview cards: font widths, text fitting, rasterizing. The cards themselves stay in each project | disky `packages/pages-kit/src/og/{interMetrics,text,render}.ts`, which path's and crashes' `www/worker/og/` began as copies of | disky, path, crashes |
 
@@ -41,13 +41,13 @@ Code lines, without comments, CSS or call sites. "After" is an estimate.
 | | Differs on purpose | Differs by accident | Lines |
 |---|---|---|---|
 | Multi-select | What's listed (groups, colors, links, a tip per row) and the button's text | Escape, flipping, item order, keyboard access to "only", what unchecking everything does | 490 in 4 → ~200 |
-| Tooltip | disky's site: click to pin (16 uses), a table cell as the target (11 uses) | Delay (0-120 ms), default side, arrow, keyboard focus | 373 in 6 → ~90 |
+| Tooltip | Whether the tip can be clicked into: hover into it (ctbk), or click to pin it (disky, 16 uses). Table cells as targets (disky, 11 uses; ctbk's parquet viewer and feed-health tables could use them) | Delay (0-120 ms), default side, arrow, keyboard focus | 459 in 7 → ~150 |
 | Toggle | Text or icons; joined buttons or plain dots, which is only CSS | Markup, and so the keyboard and screen readers | ~290 in 6, plus disky's 11 by hand → ~60 |
 
 - **One component each, no separate hooks.** `@floating-ui/react` already is the tooltip's logic, and the browser is the toggle's. Only the multi-select has rules of its own (groups, "only", order). They're pure functions, tested without a browser.
-- **Content is passed in, and look is CSS variables.** A behavior gets an option only if two projects need it to differ.
-- **Multi-select: unchecking the last item goes back to all.** disky's does this, and so do path's station and crossing pickers, since an empty selection means "all" there. (It also leaves path's "Deselect All" doing nothing on them.) hbt's locks the last item; ctbk's days and path's day types allow none, which leaves nothing to chart. One rule for all needs no option. The top row is then "All", disabled when everything is checked.
-- **disky's site keeps its own tooltip.** Nobody else pins or targets cells. crashes' stays too, while it's on MUI.
+- **Content is passed in, and look is CSS variables.** Options as in "When to share" above.
+- **Multi-select: `empty` says what unchecking the last item does.** `'all'` goes back to all (disky; path's station and crossing pickers, where an empty selection means all, which also leaves their "Deselect All" doing nothing). `'lock'` won't uncheck it (hbt). `'allow'` leaves none checked, for pages where that means something (ctbk's days and path's day types allow it now, though it leaves nothing to chart). Outside `'allow'`, the top row is "All", disabled when everything is checked.
+- **Not shared:** disky's help card (`Explain`, `HelpCard`: the bottom-left panel explaining whatever control is hovered) needs rethinking first. crashes' tooltip stays while it's on MUI.
 
 ### `tk-toggle`: native radios
 
