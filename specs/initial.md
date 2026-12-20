@@ -1,6 +1,6 @@
 # `tk`: shared code for data sites and the pipelines behind them
 
-**Status:** agreed 2026-12-19; cut down 2026-12-20, after comparing the code each planned package would replace. `tk-cfw`'s `alerts` and `health` are built; nothing else is. Covers [ctbk], [hbt], [path], [crashes] and njt (`~/c/hccs/{ctbk,hbt,path,crashes,njt}`). Paths below are in those repos, so re-check them before lifting anything: other sessions are active there.
+**Status:** agreed 2026-12-19; cut down 2026-12-20, after comparing the code each planned package would replace. `tk-cfw` is built; nothing else is. Covers [ctbk], [hbt], [path], [crashes] and njt (`~/c/hccs/{ctbk,hbt,path,crashes,njt}`). [disky] (branch `cloud`) and [awair] (`~/c/{disky,awair}`) are there to check that nothing here only suits HCCS. Paths below are in those repos, so re-check them before lifting anything: other sessions are active there.
 
 **Goal:** fixes and features made in one project reach the others, without any project giving up control of how it looks or runs. **Each project keeps its own repo and its own infrastructure**, declared as code wherever possible. What's shared is libraries, pinned by SHA.
 
@@ -13,8 +13,8 @@
 **Undo it** when a shared piece grows options that only one project sets.
 
 Copies do drift without anyone noticing. Found 2026-12-20:
-- Of three multi-selects, only ctbk's closes on Escape, only hbt's opens upward near the foot of the page, and only path's has nested groups.
-- hbt's and njt's tooltips don't open on keyboard focus; path's and ctbk's do.
+- Of four multi-selects, ctbk's and disky's close on Escape, hbt's and disky's open upward near the foot of the page, and only path's has nested groups.
+- hbt's and njt's tooltips don't open on keyboard focus; path's, ctbk's, disky's and awair's do.
 - A link naming a section that doesn't exist hides path's and crashes' pages until a 5 s timeout. hbt and njt show them at once.
 - ctbk sets `read_replication` on its D1 databases, to get around `pulumi-cloudflare` ≥ 6.21. crashes' eight don't have it, and its version isn't capped.
 
@@ -26,11 +26,21 @@ Packages are named for what they do, `tk-<package>`, not for a layer such as "ui
 |---|---|---|---|
 | `tk-cfw` (TS, for Workers) | `alerts`: rules → change detection → Slack thread. Built | njt `workers/lib/alerts.ts` | njt; then crashes, hbt |
 | | `health`: the `/health` format and route. Built | njt `workers/monitor` | njt; then any that add a `/health` |
-| | `clock`: start this repo's own GHA workflows on time | ctbk `gbfs/clock` | ctbk, path, crashes |
-| `tk-multi-select` (React) | Items, overlapping group sections, nested groups, "only" links; plus ctbk's Escape and item order, and hbt's flip and never-empty | path `www/src/MultiSelect.tsx`, with its e2e tests (`www/e2e/multi-select.spec.ts`); the API in pltly's `specs/controls.md` | path, ctbk, hbt |
-| `tk-tooltip` (React) | Hover, keyboard focus, dismiss; the renderer use-kbd's `SpeedDial` takes | ctbk `www/src/components/Tip.tsx`, path `www/src/Tooltip.tsx` | ctbk, path, hbt, njt |
-| `tk-toggle` (React) | A row of joined buttons, exactly one on: text or icons, a tooltip per option, disabled options. Arrow keys work, as njt's do through native radios. Colors come from CSS variables | hbt `www/src/components/Toggle.tsx`, njt `www/src/components/Segmented.tsx` | hbt, path, ctbk, njt; pltly's plot toggles |
-| `tk-og` (TS, for Workers) | Drawing link-preview cards: font widths, SVG primitives, rasterizing. The cards themselves stay in each project | path and crashes `www/worker/og/{inter-widths,render,svg}.ts` | path, crashes |
+| | `clock`: start GHA workflows on time. Built | ctbk `gbfs/clock`, disky `infra/cf/cron-dispatch` | path next; then crashes, ctbk, disky (which has two) |
+| `tk-multi-select` (React) | Items, overlapping group sections, nested groups, "only" links; plus ctbk's Escape and item order, and hbt's flip and never-empty | path `www/src/MultiSelect.tsx`, with its e2e tests (`www/e2e/multi-select.spec.ts`); the API in pltly's `specs/controls.md` | path, ctbk, hbt, disky |
+| `tk-tooltip` (React) | Hover, keyboard focus, dismiss; the renderer use-kbd's `SpeedDial` takes; disky's grouping, which swaps tips at once between neighbors | ctbk `www/src/components/Tip.tsx`, path `www/src/Tooltip.tsx`, disky `site/src/Tooltip.tsx` | ctbk, path, hbt, njt, disky, awair |
+| `tk-toggle` (React) | A row of joined buttons, exactly one on. Native radios underneath (below): text or icons, a tooltip per option, disabled options. Colors come from CSS variables | njt `www/src/components/Segmented.tsx`, for the markup; hbt `www/src/components/Toggle.tsx`, for the features | hbt, path, ctbk, njt, disky; pltly's plot toggles |
+| `tk-og` (TS, for Workers) | Drawing link-preview cards: font widths, text fitting, rasterizing. The cards themselves stay in each project | disky `packages/pages-kit/src/og/{interMetrics,text,render}.ts`, which path's and crashes' `www/worker/og/` began as copies of | disky, path, crashes |
+
+### `tk-toggle`: native radios
+
+A `<fieldset>` of `<input type="radio">`s, each laid invisibly over its `<label>`, as njt does. Arrow keys, a single tab stop, and "2 of 3, selected" in screen readers then come from the browser. ctbk's and disky's are buttons with `role="radio"`, which announces a radio group but leaves out the arrow keys; hbt's and path's announce separate on/off buttons.
+
+- `name` comes from `useId`: two groups on a page that share one act as one group.
+- An arrow key selects as it moves. Where a change is slow to apply, the page should debounce it.
+- A disabled radio can't take focus, so its tooltip (hbt's say why it's disabled) needs `aria-disabled` and an ignored change instead.
+- use-kbd's hotkeys keep working while a radio has focus, since v0.4.0. Any bound to arrow keys would fire as well.
+- Choosing any number (path's airports) is checkboxes, and a lone on/off is a button with `aria-pressed`. Neither belongs here.
 
 ### Slack messages
 
@@ -43,7 +53,7 @@ Every project posts to Slack, but the messages are of four kinds, and only the f
 | Still watching, nothing new | hbt, path | `thrds` |
 | News: new data, a report published, a rollback | hbt, path, crashes | Each project's own |
 
-crashes' and hbt's alerts never say when the problem is over, and hbt's repeat with every failed check; `alerts` would fix both. crashes is the test: its state is in KV, so it would call `runRules` directly. If it needs options of its own, undo the sharing. ctbk's has grown severities, locking and a monthly report, so it stays separate.
+crashes' and hbt's alerts never say when the problem is over, and hbt's repeat with every failed check; `alerts` would fix both. crashes is the test: its state is in KV, so it would call `runRules` directly. If it needs options of its own, undo the sharing. ctbk's has grown severities, locking and a monthly report, so it stays separate. awair's go to Pushover, and repeat at growing intervals while a sensor is down. `runRules` has no Slack or R2 in it, so it would fit but for the repeats, which nobody else wants.
 
 ### `/health`
 
@@ -66,7 +76,7 @@ Only ctbk and njt have a status page, and the pages are about their own feeds. W
 | Nav, themes | Short, and mostly each site's look |
 | Maps that zoom on scroll only once clicked (njt and hbt `www/src/lib/focusToZoom.ts`) | Short, and still identical. Share it if a third site wants it |
 | US-placed fetch proxy | 11 lines in njt |
-| Cloudflare Pulumi | njt's is 32 lines. A wrapper would need as many options as the resources have |
+| Cloudflare Pulumi | njt's is 32 lines. A wrapper would need as many options as the resources have. disky does share one component (`infra/cf/cfn_dashboard.py`), but between deployments of one app, which differ only in names |
 | Status pages | ctbk's sections are about GBFS and pyramids, and njt has its own page. The `/health` format is what they share |
 | Poll loop, missed-minute counts | Only ctbk and njt poll every minute, and they judge gaps differently |
 | Deploys stamped with the commit, refusing to overwrite newer code (ctbk `gbfs/deploy.sh`) | Only ctbk has one. Share it when a second project deploys both from CI and by hand |
@@ -96,7 +106,7 @@ GHA's scheduler isn't usable for anything timely. Median lateness across seven w
 Take one package through to a consumer pinning it before starting the next. Each adoption is a spec in the consuming project's own `specs/`.
 
 1. **`tk-cfw`'s `alerts` and `health`:** published. njt's `specs/tk-alerts-health.md` has the steps to pin it.
-2. **`tk-cfw`'s `clock`:** path first. Smallest change, biggest gain.
+2. **`tk-cfw`'s `clock`:** built. path first: smallest change, biggest gain.
 3. **`tk-multi-select`**, then **`tk-tooltip`** and **`tk-toggle`**, which uses it.
 4. **crashes:** `clock`, then `alerts`.
 5. **`tk-og`.**
@@ -104,6 +114,11 @@ Take one package through to a consumer pinning it before starting the next. Each
 ## Built so far
 
 - The pnpm workspace, under `js/`, modeled on [pyrmts]. CI tests and builds on every push to `main`, and publishes to the `dist` branch only what passed. Consumers pin with `&path:/js/packages/<package>`.
+- `tk-cfw`'s `clock`. What changed from ctbk's version on the way:
+  - **Inputs and branch**, from disky's. path's `daily.yml` does a dry run unless told otherwise, so without inputs it would have been started on time every day and done nothing.
+  - **Malformed schedules** fail when the Worker starts, not on every tick.
+  - **Retries** are turned off, since one would start again the workflows that did start.
+  - **Kept from ctbk:** matching the times itself, from one every-minute cron. disky gives Cloudflare each schedule, but Cloudflare counts weekdays from Sunday = 1 and GitHub from Sunday = 0.
 - `tk-cfw`'s `alerts` and `health` ([README](../js/packages/tk-cfw/README.md)). What changed from njt's version on the way:
   - **Removed or renamed rules:** one that was firing stayed in the state forever. Now its thread gets resolved, as ctbk already did.
   - **`checks`:** they come from the alert rules, so a project gets the shared `/health` format without writing anything new.
@@ -116,3 +131,5 @@ Before a package here depends on another (`tk-toggle` on `tk-tooltip` will be th
 [hbt]: https://github.com/hudcostreets/hudson-transit
 [path]: https://github.com/hudcostreets/path
 [crashes]: https://github.com/hudcostreets/nj-crashes
+[disky]: https://github.com/Open-Athena/disky/tree/cloud
+[awair]: https://github.com/runsascoded/awair
