@@ -38,6 +38,13 @@ const DAYS: Item<Day>[] = [
 ]
 const WEEKEND: Group<Day> = { label: 'Weekend', values: ['sat', 'sun'], color: '#e3a33b' }
 
+type Note = 'a' | 'b' | 'c'
+const NOTES: Item<Note>[] = [
+  { value: 'a', label: 'A long label wraps at the list\'s width cap, so the list stays on a phone\'s screen' },
+  { value: 'b', label: 'Another long label, to show the rows\' "only" buttons and checkboxes beside wrapped text' },
+  { value: 'c', label: 'A short one' },
+]
+
 type Sector = 'bus' | 'rail' | 'path' | 'ferry' | 'car'
 const SECTORS: Item<Sector>[] = [
   { value: 'bus', label: 'Bus' },
@@ -78,6 +85,7 @@ function Demo<T extends string>({ title, note, initial = [], ...props }: { title
 
 const EMPTY: Record<Empty, string> = {
   all: 'goes back to all',
+  default: 'goes back to the defaults',
   lock: "can't be unchecked",
   allow: 'leaves none',
 }
@@ -103,14 +111,27 @@ function App() {
       />
       <Demo<Day>
         title="A nested group, tips, a named summary"
-        note={<><code>empty="allow"</code>: the last item {EMPTY.allow}. Holiday has a tip.</>}
+        note={<>
+          <code>defaults</code> leave out Holiday, and the button looks filtered only away from them.{' '}
+          <code>empty="default"</code>: the last item {EMPTY.default}, and so does unchecking "All". Holiday has a tip.
+        </>}
         label="Day Types"
         items={DAYS}
         initial={['wkd', 'sat', 'sun']}
+        defaults={['wkd', 'sat', 'sun']}
         nestedGroups={[WEEKEND]}
-        empty="allow"
+        empty="default"
         Tip={Tip}
         summary={s => s.length === 2 && s[0] === 'sat' && s[1] === 'sun' ? 'Weekends' : undefined}
+      />
+      <Demo<Note>
+        title="Long labels"
+        note={<><code>empty="allow"</code>: the last item {EMPTY.allow}. <code>defaults={'{[]}'}</code>: none is the unfiltered state. The list's width is capped (<code>--tk-ms-max-width</code>), and its labels wrap.</>}
+        label="Notes"
+        items={NOTES}
+        defaults={[]}
+        empty="allow"
+        summary={s => `${s.length}/${NOTES.length} excluded`}
       />
       <Demo<Sector>
         title="Groups without a heading"

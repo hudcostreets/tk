@@ -5,6 +5,7 @@ import {
   FloatingPortal,
   offset,
   shift,
+  size,
   useClick,
   useDismiss,
   useFloating,
@@ -18,11 +19,12 @@ import {
   useState,
   type ComponentType,
   type CSSProperties,
+  type HTMLAttributes,
   type MouseEvent,
   type ReactElement,
   type ReactNode,
 } from 'react'
-import { check, locked, shown, solo, toggle, type Check, type Empty } from './selection.js'
+import { check, locked, ordered, same, shown, solo, toggle, type Check, type Empty } from './selection.js'
 
 export interface Item<T extends string> {
   value: T
@@ -56,17 +58,22 @@ export interface TipProps {
   children: ReactElement
 }
 
+/** Attributes for the list's element, including `data-*` ones. */
+export type PanelProps = HTMLAttributes<HTMLDivElement> & { [data: `data-${string}`]: string | number | boolean | undefined }
+
 export interface MultiSelectProps<T extends string> {
   items: readonly Item<T>[]
-  /** An empty array shows as all of them, unless `empty` is `'allow'`. */
+  /** An empty array shows as all of them: as `defaults` under `empty="default"`, as none under `'allow'`. */
   selected: readonly T[]
   /** Called with the new selection, in `items`' order. */
   onChange: (next: T[]) => void
   /** Plural noun: "All Stations", "3 Stations", and the item list's heading under headed group sections. */
   label: string
-  /** What unchecking the last checked item does: `'all'` (default) selects them all again, `'lock'` won't uncheck it,
-   *  `'allow'` leaves none. */
+  /** What unchecking the last checked item does: `'all'` (default) selects them all again, `'default'` selects
+   *  `defaults`, `'lock'` won't uncheck it, `'allow'` leaves none. */
   empty?: Empty
+  /** The app's default selection (default: all). The button looks filtered only when the selection differs from it. */
+  defaults?: readonly T[]
   groupSections?: readonly GroupSection<T>[]
   /** Groups shown among the items: each one's row where its first member would be, its members indented under it
    *  (Weekend over Saturday and Sunday). For groups that don't overlap; overlapping ones go in `groupSections`. */
@@ -82,6 +89,9 @@ export interface MultiSelectProps<T extends string> {
   placement?: Placement
   /** On the button. The list is `.tk-ms-panel`, in a portal. */
   className?: string
+  /** On the list, in its portal: e.g. a `data-*` attribute that an app's outside-click handler looks for. `className`
+   *  adds to `tk-ms-panel`; `style` yields to the list's position. */
+  panelProps?: PanelProps
 }
 
 const cls = (...names: (string | false | undefined)[]) => names.filter(Boolean).join(' ')
@@ -143,6 +153,7 @@ export function MultiSelect<T extends string>({
   onChange,
   label,
   empty = 'all',
+  defaults,
   groupSections,
   nestedGroups,
   summary,
@@ -151,6 +162,7 @@ export function MultiSelect<T extends string>({
   Tip,
   placement = 'bottom-start',
   className,
+  panelProps: { className: panelClass, style: panelStyle, ...panelRest } = {},
 }: MultiSelectProps<T>) {
   const [isOpen, setOpen] = useState(false)
   const open = isOpen && !disabled
@@ -158,7 +170,19 @@ export function MultiSelect<T extends string>({
     open,
     onOpenChange: setOpen,
     placement,
-    middleware: [offset(4), flip({ padding: 8 }), shift({ padding: 8 })],
+    middleware: [
+      offset(4),
+      flip({ padding: 8 }),
+      shift({ padding: 8 }),
+      // The room the list has, under the `--tk-ms-max-*` caps: unlike `100vw`, it leaves out the scrollbar.
+      size({
+        padding: 8,
+        apply({ availableWidth, availableHeight, elements: { floating } }) {
+          floating.style.setProperty('--tk-ms-room-width', `${Math.max(0, availableWidth)}px`)
+          floating.style.setProperty('--tk-ms-room-height', `${Math.max(0, availableHeight)}px`)
+        },
+      }),
+    ],
     whileElementsMounted: autoUpdate,
   })
   const { getReferenceProps, getFloatingProps } = useInteractions([
@@ -168,7 +192,8 @@ export function MultiSelect<T extends string>({
   ])
 
   const all = items.map(i => i.value)
-  const selected = shown(all, given, empty)
+  const base = defaults === undefined ? all : ordered(all, defaults)
+  const selected = shown(all, given, empty, base)
   const textOf = (v: T) => items.find(i => i.value === v)?.label ?? v
   const n = selected.length
   const text = n === all.length ? `All ${label}` : n === 0 ? `No ${label}` : n === 1 ? textOf(selected[0]!) : `${n} ${label}`
@@ -180,9 +205,9 @@ export function MultiSelect<T extends string>({
         key={key}
         text={text}
         state={state}
-        locked={state === 'on' && locked(selected, values, empty)}
+        locked={locked(all, selected, values, empty, base)}
         Tip={Tip}
-        onToggle={() => onChange(toggle(all, selected, values, empty))}
+        onToggle={() => onChange(toggle(all, selected, values, empty, base))}
         onSolo={() => onChange(solo(all, values))}
         {...extra}
       />
@@ -209,7 +234,7 @@ export function MultiSelect<T extends string>({
         ref={refs.setReference}
         className={cls('tk-ms-button', className)}
         disabled={disabled}
-        data-filtered={n < all.length || undefined}
+        data-filtered={!same(selected, base) || undefined}
         {...getReferenceProps()}
       >
         <span className="tk-ms-sr">{label}: </span>
@@ -219,12 +244,20 @@ export function MultiSelect<T extends string>({
       {open && (
         <FloatingPortal>
           <FloatingFocusManager context={context} modal={false}>
-            <div ref={refs.setFloating} className="tk-ms-panel" style={floatingStyles} aria-label={label} {...getFloatingProps()}>
+            <div
+              ref={refs.setFloating}
+              {...getFloatingProps({
+                ...panelRest,
+                className: cls('tk-ms-panel', panelClass),
+                style: { ...panelStyle, ...floatingStyles },
+                'aria-label': label,
+              })}
+            >
               <label className="tk-ms-all">
                 <Checkbox
                   state={allState}
-                  disabled={allState === 'on' && empty !== 'allow'}
-                  onChange={() => onChange(allState === 'on' ? [] : [...all])}
+                  disabled={locked(all, selected, all, empty, base)}
+                  onChange={() => onChange(toggle(all, selected, all, empty, base))}
                 />
                 All {label}
               </label>

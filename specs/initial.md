@@ -46,7 +46,7 @@ Code lines, without comments, CSS or call sites. "After" is an estimate.
 
 - **One component each, no separate hooks.** `@floating-ui/react` already is the tooltip's logic, and the browser is the toggle's. Only the multi-select has rules of its own (groups, "only", order). They're pure functions, tested without a browser.
 - **Content is passed in, and look is CSS variables.** Options as in "When to share" above.
-- **Multi-select: `empty` says what unchecking the last item does.** `'all'` goes back to all (disky; path's station and crossing pickers, where an empty selection means all, which also leaves their "Deselect All" doing nothing). `'lock'` won't uncheck it (hbt). `'allow'` leaves none checked, for pages where that means something (ctbk's days and path's day types allow it now, though it leaves nothing to chart). Outside `'allow'`, the top row is "All", disabled when everything is checked.
+- **Multi-select: `empty` says what unchecking the last item does.** `'all'` goes back to all (disky; path's station and crossing pickers, where an empty selection means all, which also leaves their "Deselect All" doing nothing). `'lock'` won't uncheck it (hbt). `'allow'` leaves none checked, for pages where that means something (ctbk's days allow it now, though it leaves nothing to chart). `'default'` goes back to the app's `defaults` (path's day types, whose default leaves out Holiday, could use it; path chose `'lock'`). Any checkbox, the top row's included, is disabled when clicking it would change nothing.
 - **Not shared:** disky's help card (`Explain`, `HelpCard`: the bottom-left panel explaining whatever control is hovered) needs rethinking first. crashes' tooltip stays while it's on MUI.
 
 ### `tk-toggle`: native radios
@@ -132,7 +132,10 @@ Take one package through to a consumer pinning it before starting the next. Each
 
 - The pnpm workspace, under `js/`, modeled on [pyrmts]. CI tests and builds on every push to `main`, and publishes to the `dist` branch only what passed. Consumers pin with `&path:/js/packages/<package>`.
 - `tk-multi-select` ([README](../js/packages/tk-multi-select/README.md)), and `js/demo`, a page showing each package's settings (port 5445). What changed from path's version on the way:
-  - **`empty`**: `'all'`, `'lock'` or `'allow'`. The top row is a tri-state "All …" checkbox in every mode.
+  - **`empty`**: `'all'`, `'default'`, `'lock'` or `'allow'`. The top row is a tri-state "All …" checkbox in every mode.
+  - **`defaults`**: the button looks filtered only away from them, so path's 3-of-4 day types and its exclusion list (`[]`) don't look filtered by default. From path's adoption, as are the next two (`specs/done/multi-select-path-feedback.md`).
+  - **`panelProps`**, on the list in its portal: path marks it as part of pltly's keep-pin region.
+  - **Fits the viewport**: width capped at 24em and labels wrap; both caps also yield to the room Floating UI measures, so the list neither runs under a scrollbar nor off a short screen.
   - **A button and a portal** instead of `<details>`, positioned by Floating UI: Escape, outside clicks, flipping upward, focus moving in and back, and no clipping by an ancestor's `overflow`.
   - **"only" is a button**, and the button's name includes `label`.
   - **CSS variables** with defaults from `color-scheme`, instead of each project's own stylesheet.

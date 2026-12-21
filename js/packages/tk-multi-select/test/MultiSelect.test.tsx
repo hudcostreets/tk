@@ -110,6 +110,16 @@ describe('MultiSelect', () => {
       ])
     })
 
+    it("'default': the defaults again, and so does the top row", async () => {
+      const user = await open(<Days initial={['tue']} defaults={['mon', 'tue', 'wed']} empty="default" />)
+      await user.click(screen.getByLabelText('Tuesday'))
+      expect(output()).toBe('mon tue wed')
+      await user.click(screen.getByLabelText('All Days'))
+      expect(output()).toBe('mon tue wed sat sun hol')
+      await user.click(screen.getByLabelText('All Days'))
+      expect(output()).toBe('mon tue wed')
+    })
+
     it("'allow': none, and the top row clears them all", async () => {
       const user = await open(<Days initial={['tue']} empty="allow" />)
       await user.click(screen.getByLabelText('Tuesday'))
@@ -144,6 +154,30 @@ describe('MultiSelect', () => {
     expect(button().textContent).toBe('Days: Holiday▾')
     rerender(<MultiSelect<Day> items={ITEMS} selected={['sat', 'sun']} onChange={() => {}} label="Days" summary={s => s.length === 2 && s.includes('sat') && s.includes('sun') ? 'Weekend' : undefined} />)
     expect(button().textContent).toBe('Days: Weekend▾')
+  })
+
+  it('looks filtered when the selection differs from `defaults` (default: all)', () => {
+    const filtered = (props: Partial<MultiSelectProps<Day>>) => {
+      cleanup()
+      render(<MultiSelect<Day> items={ITEMS} selected={[]} onChange={() => {}} label="Days" {...props} />)
+      return button().hasAttribute('data-filtered')
+    }
+    const weekdays: Day[] = ['mon', 'tue', 'wed']
+    expect([
+      filtered({}),
+      filtered({ selected: weekdays }),
+      filtered({ selected: ['wed', 'tue', 'mon'], defaults: weekdays }),
+      filtered({ selected: [], defaults: weekdays }),
+      filtered({ selected: [], defaults: weekdays, empty: 'default' }),
+      filtered({ selected: ['mon'], defaults: weekdays }),
+    ]).toEqual([false, true, false, true, false, true])
+  })
+
+  it('puts `panelProps` on the list', async () => {
+    await open(<Days panelProps={{ 'data-keep-pin': '', className: 'mine', title: 'Days list' }} />)
+    const panel = screen.getByRole('dialog')
+    expect([panel.className, panel.getAttribute('data-keep-pin'), panel.title, panel.getAttribute('aria-label')])
+      .toEqual(['tk-ms-panel mine', '', 'Days list', 'Days'])
   })
 
   it('Escape closes it, and focus goes back to the button', async () => {
