@@ -45,7 +45,9 @@
   z-index: var(--tk-ms-z, 1000);
   box-sizing: border-box;
   min-width: 12em;
-  max-height: var(--tk-ms-max-height, 320px);
+  /* `--tk-ms-room-*`: the space left in the viewport, set as the list is placed */
+  max-width: min(var(--tk-ms-max-width, 24em), var(--tk-ms-room-width, 100vw - 16px));
+  max-height: min(var(--tk-ms-max-height, 320px), var(--tk-ms-room-height, 100vh - 16px));
   overflow-y: auto;
   padding: 0.3em 0;
   font-size: var(--tk-ms-font-size, 0.875rem);
@@ -61,7 +63,7 @@
   flex: 1;
   align-items: center;
   gap: 0.35em;
-  white-space: nowrap;
+  overflow-wrap: anywhere;
   cursor: pointer;
 }
 .tk-ms-panel input:disabled {
@@ -117,7 +119,7 @@
   font-size: 0.75em;
   letter-spacing: 0.03em;
   color: var(--tk-ms-muted, color-mix(in srgb, currentColor 60%, transparent));
-  background: var(--tk-ms-hover, color-mix(in srgb, currentColor 10%, transparent));
+  background: var(--tk-ms-only-bg, color-mix(in srgb, currentColor 12%, transparent));
   border: 0;
   border-radius: 3px;
   cursor: pointer;
@@ -125,7 +127,7 @@
 }
 .tk-ms-only:hover {
   color: inherit;
-  background: color-mix(in srgb, currentColor 20%, transparent);
+  background: color-mix(in srgb, currentColor 24%, transparent);
 }
 .tk-ms-row:hover .tk-ms-only,
 .tk-ms-only:focus-visible {

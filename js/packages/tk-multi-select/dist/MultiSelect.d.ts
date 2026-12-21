@@ -1,5 +1,5 @@
 import { type Placement } from '@floating-ui/react';
-import { type ComponentType, type ReactElement, type ReactNode } from 'react';
+import { type ComponentType, type HTMLAttributes, type ReactElement, type ReactNode } from 'react';
 import { type Empty } from './selection.js';
 export interface Item<T extends string> {
     value: T;
@@ -29,17 +29,23 @@ export interface TipProps {
     content: ReactNode;
     children: ReactElement;
 }
+/** Attributes for the list's element, including `data-*` ones. */
+export type PanelProps = HTMLAttributes<HTMLDivElement> & {
+    [data: `data-${string}`]: string | number | boolean | undefined;
+};
 export interface MultiSelectProps<T extends string> {
     items: readonly Item<T>[];
-    /** An empty array shows as all of them, unless `empty` is `'allow'`. */
+    /** An empty array shows as all of them: as `defaults` under `empty="default"`, as none under `'allow'`. */
     selected: readonly T[];
     /** Called with the new selection, in `items`' order. */
     onChange: (next: T[]) => void;
     /** Plural noun: "All Stations", "3 Stations", and the item list's heading under headed group sections. */
     label: string;
-    /** What unchecking the last checked item does: `'all'` (default) selects them all again, `'lock'` won't uncheck it,
-     *  `'allow'` leaves none. */
+    /** What unchecking the last checked item does: `'all'` (default) selects them all again, `'default'` selects
+     *  `defaults`, `'lock'` won't uncheck it, `'allow'` leaves none. */
     empty?: Empty;
+    /** The app's default selection (default: all). The button looks filtered only when the selection differs from it. */
+    defaults?: readonly T[];
     groupSections?: readonly GroupSection<T>[];
     /** Groups shown among the items: each one's row where its first member would be, its members indented under it
      *  (Weekend over Saturday and Sunday). For groups that don't overlap; overlapping ones go in `groupSections`. */
@@ -55,7 +61,10 @@ export interface MultiSelectProps<T extends string> {
     placement?: Placement;
     /** On the button. The list is `.tk-ms-panel`, in a portal. */
     className?: string;
+    /** On the list, in its portal: e.g. a `data-*` attribute that an app's outside-click handler looks for. `className`
+     *  adds to `tk-ms-panel`; `style` yields to the list's position. */
+    panelProps?: PanelProps;
 }
 /** A dropdown of checkboxes: items, and groups of them, each with an "only" button that selects just it. */
-export declare function MultiSelect<T extends string>({ items, selected: given, onChange, label, empty, groupSections, nestedGroups, summary, disabled, renderLink, Tip, placement, className, }: MultiSelectProps<T>): import("react").JSX.Element;
+export declare function MultiSelect<T extends string>({ items, selected: given, onChange, label, empty, defaults, groupSections, nestedGroups, summary, disabled, renderLink, Tip, placement, className, panelProps: { className: panelClass, style: panelStyle, ...panelRest }, }: MultiSelectProps<T>): import("react").JSX.Element;
 //# sourceMappingURL=MultiSelect.d.ts.map
