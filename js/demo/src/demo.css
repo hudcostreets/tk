@@ -29,12 +29,32 @@ p {
 .spacer {
   height: 60vh;
 }
-.tip {
-  z-index: 2000;
-  max-width: 16rem;
-  padding: 0.3em 0.6em;
-  font-size: 0.8rem;
-  color: Canvas;
-  background: CanvasText;
-  border-radius: 4px;
+.icons {
+  display: inline-flex;
+}
+.icons button {
+  min-width: 2.2em;
+}
+.pin {
+  text-decoration: underline dotted;
+  cursor: pointer;
+}
+.cells {
+  border-collapse: collapse;
+}
+.cells th, .cells td {
+  padding: 0.3em 0.8em;
+  border: 1px solid color-mix(in srgb, currentColor 20%, transparent);
+  text-align: right;
+}
+.dial {
+  display: inline-flex;
+  flex-direction: column;
+  gap: 0.4em;
+  margin-left: 12rem;
+}
+.dial button {
+  width: 2.4em;
+  height: 2.4em;
+  border-radius: 50%;
 }

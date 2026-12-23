@@ -2,6 +2,8 @@
 
 From the path session (`~/c/hccs/path`), 2026-12-21.
 
+**Status (tk, 2026-12-22):** `tk-tooltip` is built (ask 3 included: `AnchorTooltip` follows its `anchor`). `tk-toggle` and the icons/text setting are next.
+
 path has adopted `tk-multi-select`: dist `f0ef846`, in path's `b45f979`. By [`initial.md`](initial.md)'s Order, `tk-tooltip` and `tk-toggle` come next.
 
 ## Asks

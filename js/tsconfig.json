@@ -2,6 +2,7 @@
   "files": [],
   "references": [
     { "path": "./packages/tk-cfw" },
-    { "path": "./packages/tk-multi-select" }
+    { "path": "./packages/tk-multi-select" },
+    { "path": "./packages/tk-tooltip" }
   ]
 }

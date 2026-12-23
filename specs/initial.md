@@ -1,6 +1,6 @@
 # `tk`: shared code for data sites and the pipelines behind them
 
-**Status:** agreed 2026-12-19; cut down 2026-12-20, after comparing the code each planned package would replace. `tk-cfw` is built; nothing else is. Covers [ctbk], [hbt], [path], [crashes] and njt (`~/c/hccs/{ctbk,hbt,path,crashes,njt}`). [disky] (branch `cloud`) and [awair] (`~/c/{disky,awair}`) are there to check that nothing here only suits HCCS. Paths below are in those repos, so re-check them before lifting anything: other sessions are active there.
+**Status:** agreed 2026-12-19; cut down 2026-12-20, after comparing the code each planned package would replace. `tk-cfw`, `tk-multi-select` and `tk-tooltip` are built. Covers [ctbk], [hbt], [path], [crashes] and njt (`~/c/hccs/{ctbk,hbt,path,crashes,njt}`). [disky] (branch `cloud`) and [awair] (`~/c/{disky,awair}`) are there to check that nothing here only suits HCCS. Paths below are in those repos, so re-check them before lifting anything: other sessions are active there.
 
 **Goal:** fixes and features made in one project reach the others, without any project giving up control of how it looks or runs. **Each project keeps its own repo and its own infrastructure**, declared as code wherever possible. What's shared is libraries, pinned by SHA.
 
@@ -124,7 +124,7 @@ Take one package through to a consumer pinning it before starting the next. Each
 
 1. **`tk-cfw`'s `alerts` and `health`:** done. njt has pinned it since 2026-12-20.
 2. **`tk-cfw`'s `clock`:** published. path first: smallest change, biggest gain. Its `specs/tk-clock.md` has the steps.
-3. **`tk-multi-select`:** published. path first, as the source: its `specs/tk-multi-select.md` has the steps, and its e2e tests check the result. Then ctbk, hbt, disky. Then **`tk-tooltip`** and **`tk-toggle`**.
+3. **`tk-multi-select`:** path has pinned it since 2026-12-20. Then ctbk, hbt, disky. Then **`tk-tooltip`** (published 2026-12-22) and **`tk-toggle`** (with a site-wide icons/text setting: `specs/tooltip-toggle-next.md`).
 4. **crashes:** `clock`, then `alerts`.
 5. **`tk-og`.**
 
@@ -141,6 +141,12 @@ Take one package through to a consumer pinning it before starting the next. Each
   - **CSS variables** with defaults from `color-scheme`, instead of each project's own stylesheet.
   - **`Tip`** for a tip per item (disky), passed in, so this doesn't depend on `tk-tooltip`.
   - path's e2e tests find rows by `.station-dropdown` and `.solo-link`, which are gone. Its adoption should move them to roles and labels.
+- `tk-tooltip` ([README](../js/packages/tk-tooltip/README.md)). What changed from the six copies on the way:
+  - **One component with options** for what differed on purpose: `interactive` (ctbk), `pinnable` and `cell` (disky), `arrow` (path), `mouseOnly` (hbt's choice), and `TooltipGroup` for neighbors opening at once (disky).
+  - **Picked, of what differed by accident:** an 80 ms delay, `top`, keyboard focus but not a click's, and a width cap that yields to the room left in the viewport.
+  - **The child keeps its own `onClick` and ref** (path's fix for file-tree's controls, `d5cd519`), with the tip's ref applied last: on React 19 a child's ref is in its `props`, and awair's copy let it replace the tip's.
+  - **Renderers for other libraries' slots:** `AnchorTooltip` for use-kbd's `SpeedDial`, following its `anchor` from one render to the next (path's `621345b`); `TitleTooltip` for use-kbd's `ShortcutsModal`; `Tooltip` itself fits `@rdub/file-tree`'s `tooltipRenderer` and `tk-multi-select`'s `Tip`.
+  - **Floating UI's ref setters destructured** before rendering, as hbt's `2423ff0` did for `react-hooks/refs`; `tk-multi-select` too.
 - `tk-cfw`'s `clock`. What changed from ctbk's version on the way:
   - **Inputs and branch**, from disky's. path's `daily.yml` does a dry run unless told otherwise, so without inputs it would have been started on time every day and done nothing.
   - **Malformed schedules** fail when the Worker starts, not on every tick.

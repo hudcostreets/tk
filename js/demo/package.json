@@ -9,10 +9,10 @@
     "clean": "rm -rf node_modules/.vite dist"
   },
   "dependencies": {
-    "@floating-ui/react": "^0.27.20",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
-    "tk-multi-select": "workspace:*"
+    "tk-multi-select": "workspace:*",
+    "tk-tooltip": "workspace:*"
   },
   "devDependencies": {
     "@types/node": "^26.6.12",

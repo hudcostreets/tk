@@ -1,0 +1,52 @@
+/* `tk-tooltip`. Set the variables on `:root` (or a theme selector): tips are in a portal, outside their targets'
+   ancestors. Defaults follow `color-scheme`. */
+
+.tk-tip {
+  z-index: var(--tk-tip-z, 1100);
+  box-sizing: border-box;
+  /* `--tk-tip-room-width`: the space left in the viewport, set as the tip is placed */
+  max-width: min(var(--tk-tip-max-width, 24em), var(--tk-tip-room-width, 100vw - 16px));
+  padding: var(--tk-tip-padding, 0.35em 0.6em);
+  font-size: var(--tk-tip-font-size, 0.8rem);
+  line-height: 1.4;
+  text-align: left;
+  white-space: normal;
+  overflow-wrap: break-word;
+  color: var(--tk-tip-fg, CanvasText);
+  background: var(--tk-tip-bg, Canvas);
+  border: 1px solid var(--tk-tip-border, color-mix(in srgb, currentColor 25%, transparent));
+  border-radius: var(--tk-tip-radius, 4px);
+  box-shadow: var(--tk-tip-shadow, 0 2px 10px rgb(0 0 0 / 0.25));
+  /* A tip the pointer can't move into doesn't get in its way */
+  pointer-events: none;
+}
+.tk-tip[data-interactive] {
+  pointer-events: auto;
+}
+.tk-tip[data-pinned] {
+  border-color: var(--tk-tip-pinned-border, currentColor);
+}
+/* What a click on the target does, under what the tip says */
+.tk-tip[data-pinnable]::after {
+  display: block;
+  margin-top: 0.3em;
+  font-size: 0.85em;
+  opacity: 0.65;
+  content: var(--tk-tip-pin-hint, "click to pin");
+}
+.tk-tip[data-pinned]::after {
+  content: var(--tk-tip-unpin-hint, "pinned · Esc or click elsewhere to close");
+}
+
+/* The arrow's fill, and its border, which matches the tip's */
+.tk-tip-arrow {
+  fill: var(--tk-tip-bg, Canvas);
+  stroke: var(--tk-tip-border, color-mix(in srgb, currentColor 25%, transparent));
+}
+.tk-tip-arrow path + path {
+  stroke: var(--tk-tip-bg, Canvas);
+}
+
+.tk-tip-ref[data-pinnable] {
+  cursor: pointer;
+}

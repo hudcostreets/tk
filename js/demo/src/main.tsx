@@ -1,10 +1,9 @@
-import {
-  autoUpdate, flip, FloatingPortal, offset, shift, useDismiss, useFloating, useFocus, useHover, useInteractions, useRole,
-} from '@floating-ui/react'
-import { StrictMode, cloneElement, useState, type ReactNode } from 'react'
+import { StrictMode, useState, type ReactNode } from 'react'
 import { createRoot } from 'react-dom/client'
-import { MultiSelect, type Empty, type Group, type Item, type MultiSelectProps, type TipProps } from 'tk-multi-select'
+import { MultiSelect, type Empty, type Group, type Item, type MultiSelectProps } from 'tk-multi-select'
 import 'tk-multi-select/style.css'
+import { AnchorTooltip, Tooltip, TooltipGroup } from 'tk-tooltip'
+import 'tk-tooltip/style.css'
 import './demo.css'
 
 type Station = 'nwk' | 'hrs' | 'jsq' | 'grv' | 'hob' | 'wtc' | 'chr' | '33s'
@@ -54,20 +53,6 @@ const SECTORS: Item<Sector>[] = [
   { value: 'car', label: 'Car' },
 ]
 
-function Tip({ content, children }: TipProps) {
-  const [open, setOpen] = useState(false)
-  const { refs, floatingStyles, context } = useFloating({
-    open, onOpenChange: setOpen, placement: 'right', middleware: [offset(8), flip(), shift({ padding: 8 })], whileElementsMounted: autoUpdate,
-  })
-  const { getReferenceProps, getFloatingProps } = useInteractions([useHover(context), useFocus(context), useDismiss(context), useRole(context, { role: 'tooltip' })])
-  return (
-    <>
-      {cloneElement(children, { ref: refs.setReference, ...getReferenceProps() } as object)}
-      {open && <FloatingPortal><div ref={refs.setFloating} className="tip" style={floatingStyles} {...getFloatingProps()}>{content}</div></FloatingPortal>}
-    </>
-  )
-}
-
 /** A picker with its own state, and the state shown beside it. */
 function Demo<T extends string>({ title, note, initial = [], ...props }: { title: string, note: ReactNode, initial?: T[] } & Omit<MultiSelectProps<T>, 'selected' | 'onChange'>) {
   const [selected, setSelected] = useState<T[]>(initial)
@@ -83,6 +68,97 @@ function Demo<T extends string>({ title, note, initial = [], ...props }: { title
   )
 }
 
+/** Buttons standing in for icon toggles. */
+const ICONS = [
+  { icon: '▲', tip: 'Entries' },
+  { icon: '▼', tip: 'Exits' },
+  { icon: '◆', tip: 'Both' },
+  { icon: '●', tip: 'By hour' },
+  { icon: '■', tip: 'By day' },
+]
+function Icons() {
+  return <span className="icons">{ICONS.map(({ icon, tip }) => <Tooltip key={tip} content={tip}><button aria-label={tip}>{icon}</button></Tooltip>)}</span>
+}
+
+/** Stands in for use-kbd's `SpeedDial`: it tracks which button is hovered, and keeps one renderer mounted while the
+ *  pointer moves between them. */
+const DIAL = [
+  { icon: '⌕', title: 'Search' },
+  { icon: '◐', title: 'Theme' },
+  { icon: '⌨', title: 'Keyboard shortcuts' },
+  { icon: '⎇', title: 'Source code' },
+]
+function Dial() {
+  const [tip, setTip] = useState<{ title: string, anchor: HTMLElement } | null>(null)
+  return (
+    <div className="dial" onMouseLeave={() => setTip(null)}>
+      {DIAL.map(({ icon, title }) => (
+        <button key={title} aria-label={title} onMouseEnter={e => setTip({ title, anchor: e.currentTarget })}>{icon}</button>
+      ))}
+      {tip && <AnchorTooltip title={tip.title} anchor={tip.anchor} />}
+    </div>
+  )
+}
+
+const TABLE = [
+  { row: 'Row A', values: [1204, 1187, 1320] },
+  { row: 'Row B', values: [987, 1012, 954] },
+  { row: 'Row C', values: [1530, 1498, 1611] },
+]
+
+function Tooltips() {
+  return (
+    <>
+      <section>
+        <h2>Hover or keyboard focus</h2>
+        <p>Opens after 80 ms of hover (<code>delay</code>), or at once on focus from the keyboard (not a click's). Escape closes it.</p>
+        <div className="row">
+          <Tooltip content="A tip on a button"><button>Plain</button></Tooltip>
+          <Tooltip content="With an arrow" arrow><button>Arrow</button></Tooltip>
+          <Tooltip content="A long tip wraps at the width cap (--tk-tip-max-width), or at the room left in the viewport, whichever is less." placement="bottom"><button>Long</button></Tooltip>
+          <span>Text in a <Tooltip content="Text is wrapped in a span">wrapped span</Tooltip>.</span>
+        </div>
+      </section>
+      <section>
+        <h2>Neighbors swap at once</h2>
+        <p>In a <code>TooltipGroup</code>, once one tip is open, moving onto the next opens it without waiting. Below that, the same buttons without the group.</p>
+        <div className="row"><TooltipGroup><Icons /></TooltipGroup> <span>Grouped</span></div>
+        <div className="row"><Icons /> <span>Each waits out its delay</span></div>
+      </section>
+      <section>
+        <h2>Into the tip, or pinned open</h2>
+        <p><code>interactive</code>: the pointer can move into the tip. <code>pinnable</code>: a click pins it open; Escape or a click elsewhere lets go.</p>
+        <div className="row">
+          <Tooltip content={<>A <a href="#tk-tooltip">link</a> the pointer can reach</>} interactive><button>Interactive</button></Tooltip>
+          <Tooltip content={<>Pinned, its text can be selected and its <a href="#tk-tooltip">links</a> clicked</>} pinnable><span className="pin">Pinnable text</span></Tooltip>
+        </div>
+      </section>
+      <section>
+        <h2>Table cells</h2>
+        <p><code>cell</code>: the whole cell is the target, so a column of tips has no gaps, and the tip goes to the right, off the next row. Grouped, so they swap as the pointer moves.</p>
+        <TooltipGroup>
+          <table className="cells">
+            <thead><tr><th /><th>1</th><th>2</th><th>3</th></tr></thead>
+            <tbody>
+              {TABLE.map(({ row, values }) => (
+                <tr key={row}>
+                  <th>{row}</th>
+                  {values.map((v, i) => <td key={i}><Tooltip cell content={`${row}, column ${i + 1}: ${v.toLocaleString()}`}>{v.toLocaleString()}</Tooltip></td>)}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </TooltipGroup>
+      </section>
+      <section>
+        <h2>A renderer for use-kbd's <code>SpeedDial</code></h2>
+        <p><code>AnchorTooltip</code> points at the element it's given, and follows it from one render to the next.</p>
+        <Dial />
+      </section>
+    </>
+  )
+}
+
 const EMPTY: Record<Empty, string> = {
   all: 'goes back to all',
   default: 'goes back to the defaults',
@@ -95,13 +171,17 @@ function App() {
   document.documentElement.style.colorScheme = scheme
   return (
     <main>
-      <h1><code>tk-multi-select</code></h1>
       <p className="row">
         Theme:
         {(['light dark', 'light', 'dark'] as const).map(s => (
           <label key={s}><input type="radio" name="scheme" checked={scheme === s} onChange={() => setScheme(s)} /> {s === 'light dark' ? 'system' : s}</label>
         ))}
+        <a href="#tk-tooltip"><code>tk-tooltip</code></a>
+        <a href="#tk-multi-select"><code>tk-multi-select</code></a>
       </p>
+      <h1 id="tk-tooltip"><code>tk-tooltip</code></h1>
+      <Tooltips />
+      <h1 id="tk-multi-select"><code>tk-multi-select</code></h1>
       <Demo<Station>
         title="Overlapping groups, swatches, links"
         note={<>Lines and regions overlap: checking a line partly checks the regions. <code>empty="all"</code> (the default): the last item {EMPTY.all}.</>}
@@ -121,7 +201,7 @@ function App() {
         defaults={['wkd', 'sat', 'sun']}
         nestedGroups={[WEEKEND]}
         empty="default"
-        Tip={Tip}
+        Tip={Tooltip}
         summary={s => s.length === 2 && s[0] === 'sat' && s[1] === 'sun' ? 'Weekends' : undefined}
       />
       <Demo<Note>

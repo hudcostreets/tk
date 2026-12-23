@@ -7,7 +7,9 @@ const src = (pkg: string) => fileURLToPath(new URL(`../packages/${pkg}/src/index
 export default defineConfig({
   plugins: [react()],
   // The packages' source, so edits show without a build
-  resolve: { alias: [{ find: /^tk-multi-select$/, replacement: src('tk-multi-select') }] },
+  resolve: {
+    alias: ['tk-multi-select', 'tk-tooltip'].map(pkg => ({ find: new RegExp(`^${pkg}$`), replacement: src(pkg) })),
+  },
   server: {
     port: 5445,
     host: true,
