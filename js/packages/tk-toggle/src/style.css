@@ -1,0 +1,105 @@
+/* `tk-toggle`. Set the variables on the toggle, an ancestor, or `:root`. Defaults follow the text color, with hbt's and
+   njt's blue for the option that's on. */
+
+.tk-tg {
+  display: inline-flex;
+  flex-direction: var(--tk-tg-direction, row);
+  align-items: var(--tk-tg-align, center);
+  gap: var(--tk-tg-gap, 0.4em);
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  vertical-align: middle;
+}
+/* Floated, a fieldset's legend lays out like any other child, here a flex item, instead of sitting on its border */
+.tk-tg-legend {
+  float: left;
+  padding: 0;
+  font-size: var(--tk-tg-legend-font-size, 0.85em);
+  color: var(--tk-tg-legend-fg, inherit);
+}
+.tk-tg-options {
+  display: inline-flex;
+}
+.tk-tg-option {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.3em;
+  font-size: var(--tk-tg-font-size, 0.875rem);
+  line-height: 1.2;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.tk-tg-option:has(:disabled) {
+  opacity: var(--tk-tg-disabled-opacity, 0.4);
+  cursor: not-allowed;
+}
+/* Disabled controls get no pointer events in some browsers; this lets the option's tip still open */
+.tk-tg-option input:disabled {
+  pointer-events: none;
+}
+.tk-tg-icon {
+  display: flex;
+}
+.tk-tg-sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* Joined buttons, each radio laid invisibly over its label */
+.tk-tg:where([data-look="buttons"]) .tk-tg-options {
+  overflow: hidden;
+  background: var(--tk-tg-bg, transparent);
+  border: 1px solid var(--tk-tg-border, color-mix(in srgb, currentColor 40%, transparent));
+  border-radius: var(--tk-tg-radius, 4px);
+}
+.tk-tg:where([data-look="buttons"]) .tk-tg-option {
+  padding: var(--tk-tg-padding, 0.3em 0.6em);
+  color: var(--tk-tg-fg, inherit);
+}
+.tk-tg:where([data-look="buttons"]) .tk-tg-option + .tk-tg-option {
+  border-left: 1px solid var(--tk-tg-border, color-mix(in srgb, currentColor 40%, transparent));
+}
+.tk-tg:where([data-look="buttons"]) .tk-tg-option[data-icon] {
+  padding: var(--tk-tg-icon-padding, 0.3em 0.45em);
+}
+.tk-tg:where([data-look="buttons"]) .tk-tg-option:hover:not(:has(:checked, :disabled)) {
+  background: var(--tk-tg-hover-bg, color-mix(in srgb, currentColor 10%, transparent));
+}
+.tk-tg:where([data-look="buttons"]) .tk-tg-option:has(:checked) {
+  color: var(--tk-tg-on-fg, #fff);
+  background: var(--tk-tg-on-bg, #4a6fa5);
+}
+.tk-tg:where([data-look="buttons"]) .tk-tg-option:has(:focus-visible) {
+  outline: 2px solid var(--tk-tg-focus, currentColor);
+  outline-offset: -3px;
+}
+.tk-tg:where([data-look="buttons"]) .tk-tg-option input {
+  position: absolute;
+  inset: 0;
+  margin: 0;
+  opacity: 0;
+  cursor: inherit;
+}
+
+/* The browser's own radio buttons, in a row */
+.tk-tg:where([data-look="dots"]) .tk-tg-options {
+  flex-wrap: wrap;
+  gap: 0.2em var(--tk-tg-dots-gap, 0.8em);
+}
+.tk-tg:where([data-look="dots"]) .tk-tg-option {
+  gap: 0.25em;
+  color: var(--tk-tg-fg, inherit);
+}
+.tk-tg:where([data-look="dots"]) .tk-tg-option input {
+  margin: 0;
+  accent-color: var(--tk-tg-on-bg, #4a6fa5);
+  cursor: inherit;
+}
