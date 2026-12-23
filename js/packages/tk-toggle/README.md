@@ -1,0 +1,103 @@
+# `tk-toggle`
+
+A React row of options, exactly one on: a `<fieldset>` of native radios, each laid invisibly over its label. Arrow keys, a single tab stop, and "2 of 3, selected" in screen readers come from the browser. Options show an icon or text, by a site-wide setting, and each can have a tip.
+
+```tsx
+import { Toggle } from 'tk-toggle'
+import 'tk-toggle/style.css'
+
+<Toggle
+  aria-label="Plot mode"
+  options={[
+    { value: 'lines', label: 'Lines', icon: <LinesIcon /> },
+    { value: 'stack', label: 'Stacked', icon: <StackIcon />, tip: 'Stacked bars' },
+  ]}
+  value={mode}
+  onChange={setMode}
+  Tip={Tooltip}
+/>
+```
+
+`js/demo` shows each setting: `pnpm dev` there, then http://localhost:5445/#tk-toggle.
+
+## `Toggle`
+
+| Prop | |
+|---|---|
+| `options` | `{ value, label, icon?, tip?, disabled? }`, below |
+| `value`, `onChange` | The option that's on, and what picking another does. Picking the one that's on, or a disabled one, does nothing |
+| `legend` | The group's name, shown before the options, or above them (`--tk-tg-direction: column`). Without one, give the group an `aria-label` |
+| `show` | `'icons'` (the default) or `'text'`: usually the site's setting, below |
+| `Tip` | A tooltip component, `({ content, children }) => …`, such as `tk-tooltip`'s `Tooltip` or a site's wrapper of it. Without one, a tip that's a string becomes the option's `title` |
+| `look` | `'buttons'` (the default): joined buttons. `'dots'`: the browser's own radio buttons, in a row |
+| `name` | The radios' `name`. Default: from React's `useId` |
+
+Anything else, such as `className`, `aria-label`, `disabled` (the whole group) or `data-*`, goes on the `<fieldset>`.
+
+| Option field | |
+|---|---|
+| `value` | A string |
+| `label` | The option's name. Shown as text; while the icon shows, it names the option for screen readers and is its tip |
+| `icon` | Shown instead of `label` while `show` is `'icons'`. Options without one always show their label |
+| `tip` | The option's tip, instead of `label`. Shown whichever `show` is |
+| `disabled` | Shown, but can't be picked. Its `tip` can say why, and still opens on hover. Better than leaving an option out: a toggle that keeps its options keeps its width, so the buttons don't move under the pointer |
+
+## Icons or text, site-wide
+
+`showSetting(key)` keeps the setting in `localStorage` under the site's `key`, and `useShow()` gives it to a component. Make one per site, and wrap `Toggle` once:
+
+```tsx
+import { showSetting, Toggle as TkToggle, type ToggleProps } from 'tk-toggle'
+import { Tooltip } from './Tooltip'
+
+export const show = showSetting('hbt:control-style')
+
+export function Toggle<V extends string>(props: ToggleProps<V>) {
+  return <TkToggle Tip={Tooltip} show={show.useShow()} {...props} />
+}
+```
+
+A call can still pass its own `show`. The setting also has `get()`, `set('icons' | 'text')`, `toggle()` and `subscribe(listener)`, for the site's own controls. With [use-kbd]:
+
+```tsx
+useAction('controls:show', {
+  label: 'Buttons: icons / text', group: 'Controls', keywords: ['icons', 'text', 'labels', 'buttons'],
+  defaultBindings: ['shift+i'], handler: show.toggle,
+})
+
+const to = show.useShow() === 'icons' ? 'text' : 'icons'
+const action: SpeedDialAction = { key: 'show', label: `Show button ${to} (Shift+I)`, icon: <ShowIcon to={to} />, onClick: show.toggle }
+```
+
+A change reaches the site's other tabs, and every copy of this package on the page (a site's own and one bundled by another library, say): it's announced as a `storage` event in this tab too. Where `localStorage` can't be written, as in some private windows, it still works in this tab. A stored value other than `'icons'` or `'text'` reads as the fallback, `showSetting(key, fallback)`: `'icons'` by default.
+
+## Styling
+
+Set these on the toggle, an ancestor, or `:root`. Defaults follow the text color, with hbt's and njt's blue for the option that's on.
+
+| Variable | Default |
+|---|---|
+| `--tk-tg-on-bg`, `--tk-tg-on-fg` | `#4a6fa5`, `#fff`: the option that's on (the dot's color, with `look="dots"`) |
+| `--tk-tg-bg`, `--tk-tg-fg` | `transparent`, `inherit` |
+| `--tk-tg-hover-bg` | `currentColor` at 10% |
+| `--tk-tg-border` | `currentColor` at 40%, around the row and between options |
+| `--tk-tg-focus` | `currentColor`: the outline of a focused option |
+| `--tk-tg-font-size`, `--tk-tg-radius` | `0.875rem`, `4px` |
+| `--tk-tg-padding`, `--tk-tg-icon-padding` | `0.3em 0.6em` for text, `0.3em 0.45em` for icons |
+| `--tk-tg-disabled-opacity` | `0.4` |
+| `--tk-tg-direction`, `--tk-tg-align`, `--tk-tg-gap` | `row`, `center`, `0.4em`: the legend and the options. `column` puts the legend above |
+| `--tk-tg-legend-font-size`, `--tk-tg-legend-fg` | `0.85em`, `inherit` |
+| `--tk-tg-dots-gap` | `0.8em`, between options with `look="dots"` |
+
+Classes, for anything else: `.tk-tg` (with `data-look`), `.tk-tg-legend`, `.tk-tg-options`, `.tk-tg-option` (with `data-icon` while it shows its icon), `.tk-tg-icon`. To share the row's width equally, as njt's do: `.tk-tg-option { flex: 1 1 0 }`.
+
+## Where it came from
+
+Six sites' toggles: njt's `Segmented` (the native radios), hbt's `Toggle` (icons or text, tips, disabled options, and the setting in `lib/control-style.ts`), ctbk's `Seg` and `Radios` (the dots), path's MUI `ToggleButtonGroup`s, and disky's by hand.
+
+Changed on the way:
+- **Native radios** for all of them. ctbk's `Seg` and disky's are buttons with `role="radio"`, which announces a radio group without the arrow keys; hbt's and path's announce separate buttons, pressed or not.
+- **The setting reaches other copies of the package** on the page, not only other tabs: hbt's updated its own listeners directly, which another copy wouldn't hear.
+- **The tooltip is passed in**, as in `tk-multi-select`, rather than this package depending on `tk-tooltip`. A site's tips then look the same everywhere, wrapper settings included (path's arrow and pin attribute).
+
+[use-kbd]: https://github.com/runsascoded/use-kbd

@@ -3,6 +3,7 @@
   "references": [
     { "path": "./packages/tk-cfw" },
     { "path": "./packages/tk-multi-select" },
+    { "path": "./packages/tk-toggle" },
     { "path": "./packages/tk-tooltip" }
   ]
 }

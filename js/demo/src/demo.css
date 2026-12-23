@@ -58,3 +58,20 @@ p {
   height: 2.4em;
   border-radius: 50%;
 }
+.row + .row {
+  margin-top: 0.5rem;
+}
+/* njt's look: the legend above, options sharing the width, a note under each label */
+.tk-tg.stacked {
+  --tk-tg-direction: column;
+  --tk-tg-align: stretch;
+  min-width: 22rem;
+}
+.tk-tg.stacked .tk-tg-option {
+  flex: 1 1 0;
+  flex-direction: column;
+}
+.tk-tg.stacked small {
+  font-size: 0.75em;
+  opacity: 0.8;
+}

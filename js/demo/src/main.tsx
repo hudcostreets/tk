@@ -5,6 +5,7 @@ import 'tk-multi-select/style.css'
 import { AnchorTooltip, Tooltip, TooltipGroup } from 'tk-tooltip'
 import 'tk-tooltip/style.css'
 import './demo.css'
+import { Toggles } from './toggles.js'
 
 type Station = 'nwk' | 'hrs' | 'jsq' | 'grv' | 'hob' | 'wtc' | 'chr' | '33s'
 const STATIONS: Item<Station>[] = [
@@ -177,10 +178,13 @@ function App() {
           <label key={s}><input type="radio" name="scheme" checked={scheme === s} onChange={() => setScheme(s)} /> {s === 'light dark' ? 'system' : s}</label>
         ))}
         <a href="#tk-tooltip"><code>tk-tooltip</code></a>
+        <a href="#tk-toggle"><code>tk-toggle</code></a>
         <a href="#tk-multi-select"><code>tk-multi-select</code></a>
       </p>
       <h1 id="tk-tooltip"><code>tk-tooltip</code></h1>
       <Tooltips />
+      <h1 id="tk-toggle"><code>tk-toggle</code></h1>
+      <Toggles />
       <h1 id="tk-multi-select"><code>tk-multi-select</code></h1>
       <Demo<Station>
         title="Overlapping groups, swatches, links"

@@ -12,6 +12,7 @@
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "tk-multi-select": "workspace:*",
+    "tk-toggle": "workspace:*",
     "tk-tooltip": "workspace:*"
   },
   "devDependencies": {

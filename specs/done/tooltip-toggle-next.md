@@ -2,9 +2,9 @@
 
 From the path session (`~/c/hccs/path`), 2026-12-21.
 
-**Status (tk, 2026-12-22):** `tk-tooltip` is built (ask 3 included: `AnchorTooltip` follows its `anchor`). `tk-toggle` and the icons/text setting are next.
+**Status (tk, 2026-12-23): done.** `tk-tooltip` is built (ask 3 included: `AnchorTooltip` follows its `anchor`), and so is `tk-toggle`, with the icons/text setting (ask 2) as `showSetting(key)`: `get`, `set`, `toggle`, `subscribe` and `useShow`. It takes the tooltip as a `Tip` prop, as `tk-multi-select` does, so it doesn't depend on `tk-tooltip`. "path's side" below is in path's `specs/tk-toggle.md`.
 
-path has adopted `tk-multi-select`: dist `f0ef846`, in path's `b45f979`. By [`initial.md`](initial.md)'s Order, `tk-tooltip` and `tk-toggle` come next.
+path has adopted `tk-multi-select`: dist `f0ef846`, in path's `b45f979`. By [`initial.md`](../initial.md)'s Order, `tk-tooltip` and `tk-toggle` come next.
 
 ## Asks
 

@@ -8,7 +8,7 @@ export default defineConfig({
   plugins: [react()],
   // The packages' source, so edits show without a build
   resolve: {
-    alias: ['tk-multi-select', 'tk-tooltip'].map(pkg => ({ find: new RegExp(`^${pkg}$`), replacement: src(pkg) })),
+    alias: ['tk-multi-select', 'tk-toggle', 'tk-tooltip'].map(pkg => ({ find: new RegExp(`^${pkg}$`), replacement: src(pkg) })),
   },
   server: {
     port: 5445,

@@ -6,7 +6,7 @@ Small packages for things that kept getting copied between [Hudson County Comple
 
 Each project that uses it keeps its own repo, infrastructure and credentials. This repo only holds libraries, and consumers pin them by commit.
 
-**Status:** [`tk-cfw`], [`tk-multi-select`] and [`tk-tooltip`] are built; the rest are planned.
+**Status:** [`tk-cfw`], [`tk-multi-select`], [`tk-tooltip`] and [`tk-toggle`] are built; `tk-og` is planned.
 
 ## Packages
 
@@ -15,7 +15,7 @@ Each project that uses it keeps its own repo, infrastructure and credentials. Th
 | [`tk-cfw`] | For Cloudflare Workers: Slack alerts when something breaks or recovers, a `/health` endpoint, and a clock that starts GitHub Actions workflows on time |
 | [`tk-multi-select`] | A React dropdown of checkboxes, with groups that can overlap or nest, an "only" button per row, and a choice of what unchecking the last item does |
 | [`tk-tooltip`] | A React tooltip that also opens on keyboard focus, can be pinned open or target a table cell, and fits use-kbd's and file-tree's tooltip slots |
-| `tk-toggle` | Planned. A React row of buttons where exactly one is on |
+| [`tk-toggle`] | A React row of buttons where exactly one is on: native radios, showing icons or text by a site-wide setting, with a tip per option |
 | `tk-og` | Planned. Drawing link-preview images in a Worker |
 
 [What's shared, what isn't, and why][plan]
@@ -49,6 +49,7 @@ cd demo && pnpm dev  # http://localhost:5445: each component, in each of its set
 [`tk-cfw`]: js/packages/tk-cfw
 [`tk-multi-select`]: js/packages/tk-multi-select
 [`tk-tooltip`]: js/packages/tk-tooltip
+[`tk-toggle`]: js/packages/tk-toggle
 [plan]: specs/initial.md
 [`dist`]: https://github.com/hudcostreets/tk/tree/dist
 [CI run]: https://github.com/hudcostreets/tk/actions/workflows/ci.yml

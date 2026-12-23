@@ -1,6 +1,6 @@
 # `tk`: shared code for data sites and the pipelines behind them
 
-**Status:** agreed 2026-12-19; cut down 2026-12-20, after comparing the code each planned package would replace. `tk-cfw`, `tk-multi-select` and `tk-tooltip` are built. Covers [ctbk], [hbt], [path], [crashes] and njt (`~/c/hccs/{ctbk,hbt,path,crashes,njt}`). [disky] (branch `cloud`) and [awair] (`~/c/{disky,awair}`) are there to check that nothing here only suits HCCS. Paths below are in those repos, so re-check them before lifting anything: other sessions are active there.
+**Status:** agreed 2026-12-19; cut down 2026-12-20, after comparing the code each planned package would replace. `tk-cfw`, `tk-multi-select`, `tk-tooltip` and `tk-toggle` are built. Covers [ctbk], [hbt], [path], [crashes] and njt (`~/c/hccs/{ctbk,hbt,path,crashes,njt}`). [disky] (branch `cloud`) and [awair] (`~/c/{disky,awair}`) are there to check that nothing here only suits HCCS. Paths below are in those repos, so re-check them before lifting anything: other sessions are active there.
 
 **Goal:** fixes and features made in one project reach the others, without any project giving up control of how it looks or runs. **Each project keeps its own repo and its own infrastructure**, declared as code wherever possible. What's shared is libraries, pinned by SHA.
 
@@ -124,7 +124,7 @@ Take one package through to a consumer pinning it before starting the next. Each
 
 1. **`tk-cfw`'s `alerts` and `health`:** done. njt has pinned it since 2026-12-20.
 2. **`tk-cfw`'s `clock`:** published. path first: smallest change, biggest gain. Its `specs/tk-clock.md` has the steps.
-3. **`tk-multi-select`:** path has pinned it since 2026-12-20. Then ctbk, hbt, disky. Then **`tk-tooltip`** (published 2026-12-22) and **`tk-toggle`** (with a site-wide icons/text setting: `specs/tooltip-toggle-next.md`).
+3. **`tk-multi-select`:** path has pinned it since 2026-12-20. Then ctbk, hbt, disky. Then **`tk-tooltip`** (published 2026-12-22) and **`tk-toggle`** (published 2026-12-23, with a site-wide icons/text setting: `specs/done/tooltip-toggle-next.md`); path has specs to adopt both.
 4. **crashes:** `clock`, then `alerts`.
 5. **`tk-og`.**
 
@@ -147,6 +147,10 @@ Take one package through to a consumer pinning it before starting the next. Each
   - **The child keeps its own `onClick` and ref** (path's fix for file-tree's controls, `d5cd519`), with the tip's ref applied last: on React 19 a child's ref is in its `props`, and awair's copy let it replace the tip's.
   - **Renderers for other libraries' slots:** `AnchorTooltip` for use-kbd's `SpeedDial`, following its `anchor` from one render to the next (path's `621345b`); `TitleTooltip` for use-kbd's `ShortcutsModal`; `Tooltip` itself fits `@rdub/file-tree`'s `tooltipRenderer` and `tk-multi-select`'s `Tip`.
   - **Floating UI's ref setters destructured** before rendering, as hbt's `2423ff0` did for `react-hooks/refs`; `tk-multi-select` too.
+- `tk-toggle` ([README](../js/packages/tk-toggle/README.md)). What changed from the six sites' toggles on the way:
+  - **Native radios** for all of them (njt's markup), with a choice of joined buttons or plain dots (ctbk's `Radios`), which is only CSS.
+  - **Icons or text, site-wide:** each option has a `label` and may have an `icon`; `show` picks which, and the tip names an option whose icon shows (hbt's). `showSetting(key)` is the setting: the one exception to "no separate hooks", as path's spec asked. It announces a change as a `storage` event in its own tab too, so other copies of the package on the page follow it, not only other tabs.
+  - **The tooltip is passed in** (`Tip`), as in `tk-multi-select`, so `tk-toggle` doesn't depend on `tk-tooltip`. That also lets a site's wrapper settings (path's arrow and pin attribute) reach the toggles' tips.
 - `tk-cfw`'s `clock`. What changed from ctbk's version on the way:
   - **Inputs and branch**, from disky's. path's `daily.yml` does a dry run unless told otherwise, so without inputs it would have been started on time every day and done nothing.
   - **Malformed schedules** fail when the Worker starts, not on every tick.
@@ -157,7 +161,7 @@ Take one package through to a consumer pinning it before starting the next. Each
   - **`checks`:** they come from the alert rules, so a project gets the shared `/health` format without writing anything new.
   - **Bucket types:** only the R2 methods that are used, so any version of `@cloudflare/workers-types` fits.
 
-Before a package here depends on another (`tk-toggle` on `tk-tooltip` will be the first): on `dist`, such a dependency names the branch, not a SHA (as in pyrmts). Pinning one package doesn't pin its sibling; only the consumer's lockfile does. Fix that first.
+Before a package here depends on another: on `dist`, such a dependency names the branch, not a SHA (as in pyrmts). Pinning one package doesn't pin its sibling; only the consumer's lockfile does. No package needs one yet: `tk-multi-select` and `tk-toggle` take the tooltip as a prop. A fix isn't simple, either: a `dist` commit can't name its own SHA, and pinning the sibling at an earlier commit gives consumers a second copy of it unless they pin that commit too. A peer dependency, pinned by the consumer, is the likelier answer.
 
 [pyrmts]: https://github.com/runsascoded/pyrmts
 [ctbk]: https://github.com/hudcostreets/ctbk.dev
