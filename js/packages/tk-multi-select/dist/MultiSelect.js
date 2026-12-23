@@ -24,7 +24,7 @@ function Row({ text, state, locked, color, active, nested, link, tip, Tip, onTog
 export function MultiSelect({ items, selected: given, onChange, label, empty = 'all', defaults, groupSections, nestedGroups, summary, disabled = false, renderLink = item => _jsx("a", { className: "tk-ms-link", href: item.href, "aria-label": `Open ${item.label ?? item.value}`, children: "\u2197" }), Tip, placement = 'bottom-start', className, panelProps: { className: panelClass, style: panelStyle, ...panelRest } = {}, }) {
     const [isOpen, setOpen] = useState(false);
     const open = isOpen && !disabled;
-    const { refs, floatingStyles, context } = useFloating({
+    const { refs: { setReference, setFloating }, floatingStyles, context } = useFloating({
         open,
         onOpenChange: setOpen,
         placement,
@@ -70,7 +70,7 @@ export function MultiSelect({ items, selected: given, onChange, label, empty = '
     });
     const sections = groupSections?.filter(s => s.groups.length) ?? [];
     const allState = check(selected, all);
-    return (_jsxs(_Fragment, { children: [_jsxs("button", { type: "button", ref: refs.setReference, className: cls('tk-ms-button', className), disabled: disabled, "data-filtered": !same(selected, base) || undefined, ...getReferenceProps(), children: [_jsxs("span", { className: "tk-ms-sr", children: [label, ": "] }), summary?.(selected) ?? text, _jsx("span", { className: "tk-ms-caret", "aria-hidden": true, children: "\u25BE" })] }), open && (_jsx(FloatingPortal, { children: _jsx(FloatingFocusManager, { context: context, modal: false, children: _jsxs("div", { ref: refs.setFloating, ...getFloatingProps({
+    return (_jsxs(_Fragment, { children: [_jsxs("button", { type: "button", ref: setReference, className: cls('tk-ms-button', className), disabled: disabled, "data-filtered": !same(selected, base) || undefined, ...getReferenceProps(), children: [_jsxs("span", { className: "tk-ms-sr", children: [label, ": "] }), summary?.(selected) ?? text, _jsx("span", { className: "tk-ms-caret", "aria-hidden": true, children: "\u25BE" })] }), open && (_jsx(FloatingPortal, { children: _jsx(FloatingFocusManager, { context: context, modal: false, children: _jsxs("div", { ref: setFloating, ...getFloatingProps({
                             ...panelRest,
                             className: cls('tk-ms-panel', panelClass),
                             style: { ...panelStyle, ...floatingStyles },

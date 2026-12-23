@@ -166,7 +166,7 @@ export function MultiSelect<T extends string>({
 }: MultiSelectProps<T>) {
   const [isOpen, setOpen] = useState(false)
   const open = isOpen && !disabled
-  const { refs, floatingStyles, context } = useFloating({
+  const { refs: { setReference, setFloating }, floatingStyles, context } = useFloating({
     open,
     onOpenChange: setOpen,
     placement,
@@ -231,7 +231,7 @@ export function MultiSelect<T extends string>({
     <>
       <button
         type="button"
-        ref={refs.setReference}
+        ref={setReference}
         className={cls('tk-ms-button', className)}
         disabled={disabled}
         data-filtered={!same(selected, base) || undefined}
@@ -245,7 +245,7 @@ export function MultiSelect<T extends string>({
         <FloatingPortal>
           <FloatingFocusManager context={context} modal={false}>
             <div
-              ref={refs.setFloating}
+              ref={setFloating}
               {...getFloatingProps({
                 ...panelRest,
                 className: cls('tk-ms-panel', panelClass),
