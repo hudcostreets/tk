@@ -104,7 +104,7 @@ function Box({ setFloating, floatingStyles, context, arrowRef, arrow, props, tip
 /** A tip on hover or keyboard focus (not on a click's focus), closed by Escape. */
 export function Tooltip({
   content, children, placement, delay = DELAY, interactive = false, pinnable = false, cell = false, mouseOnly = false, arrow = false, tipProps,
-}: TooltipProps) {
+}: TooltipProps): ReactElement {
   const [hovered, setHovered] = useState(false)
   const [pinned, setPinned] = useState(false)
   const open = hovered || pinned
@@ -139,7 +139,7 @@ export function Tooltip({
   }, [cell, setReference])
   const ref = useMergeRefs([setTarget, child ? refOf(child) : undefined])
 
-  if (content === undefined || content === null || content === false || content === '') return children
+  if (content === undefined || content === null || content === false || content === '') return <>{children}</>
 
   const own = child?.props.onClick as ((event: MouseEvent) => void) | undefined
   const onClick = pinnable

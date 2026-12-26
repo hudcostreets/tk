@@ -69,7 +69,7 @@ export function Tooltip({ content, children, placement, delay = DELAY, interacti
     }, [cell, setReference]);
     const ref = useMergeRefs([setTarget, child ? refOf(child) : undefined]);
     if (content === undefined || content === null || content === false || content === '')
-        return children;
+        return _jsx(_Fragment, { children: children });
     const own = child?.props.onClick;
     const onClick = pinnable
         ? (event) => {

@@ -37,7 +37,7 @@ export interface AnchorTooltipProps extends TipLook {
     anchor: Element;
 }
 /** A tip on hover or keyboard focus (not on a click's focus), closed by Escape. */
-export declare function Tooltip({ content, children, placement, delay, interactive, pinnable, cell, mouseOnly, arrow, tipProps, }: TooltipProps): string | number | bigint | boolean | Iterable<ReactNode> | Promise<string | number | bigint | boolean | import("react").ReactPortal | ReactElement<unknown, string | import("react").JSXElementConstructor<any>> | Iterable<ReactNode> | null | undefined> | import("react").JSX.Element | null | undefined;
+export declare function Tooltip({ content, children, placement, delay, interactive, pinnable, cell, mouseOnly, arrow, tipProps, }: TooltipProps): ReactElement;
 /** A tip for an element whose hover something else tracks, and which mounts this while it's hovered: use-kbd's
  *  `SpeedDial` (its `TooltipRenderer`). The tip follows `anchor` from one render to the next, since `SpeedDial` keeps
  *  one mounted as the pointer moves between its buttons. */
