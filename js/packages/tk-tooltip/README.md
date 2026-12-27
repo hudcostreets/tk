@@ -16,7 +16,7 @@ import 'tk-tooltip/style.css'
 | Prop | |
 |---|---|
 | `content` | What the tip says: any React content. Without it (`null`, `undefined`, `false`, `''`), `children` render alone |
-| `children` | What the tip is about. One element gets the tip's ref and handlers, keeping its own `onClick` and ref, so it has to pass the ref on to a DOM element; in development, a console warning names a component that doesn't. Anything else (text, several elements) is wrapped in a `<span class="tk-tip-ref">` |
+| `children` | What the tip is about. One element gets the tip's ref and handlers, keeping its own `onClick` and ref, so it has to pass the ref on to a DOM element; in development, a console warning names a component that doesn't (development as the bundler's `process.env.NODE_ENV` says, as for React; production builds drop the warning). Anything else (text, several elements) is wrapped in a `<span class="tk-tip-ref">` |
 | `placement` | `'top'` by default, `'right'` with `cell` |
 | `delay` | Milliseconds of hover before it opens: `80`. Keyboard focus opens it at once; a click's focus doesn't, since a button keeps focus after it's clicked |
 | `closeDelay` | Milliseconds it stays after the pointer leaves: `0`. A little keeps a list of flush targets (user chips, say) from flickering as the pointer scans down it |
