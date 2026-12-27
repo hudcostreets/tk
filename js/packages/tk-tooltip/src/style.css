@@ -37,6 +37,15 @@
 .tk-tip[data-pinned]::after {
   content: var(--tk-tip-unpin-hint, "pinned · Esc or click elsewhere to close");
 }
+/* A finger taps, and a phone has no Escape */
+@media (pointer: coarse) {
+  .tk-tip[data-pinnable]::after {
+    content: var(--tk-tip-pin-hint, "tap to pin");
+  }
+  .tk-tip[data-pinned]::after {
+    content: var(--tk-tip-unpin-hint, "pinned · tap elsewhere to close");
+  }
+}
 
 /* The arrow's fill, and its border, which matches the tip's */
 .tk-tip-arrow {
