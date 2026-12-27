@@ -1,0 +1,64 @@
+import { useCallback, useEffect, useRef, useState } from 'react'
+
+const { min } = Math
+
+/** The most wall-clock time one frame may count: after a tab comes back from the background, the clock steps on from
+ *  where it was rather than leaping by however long the tab was away */
+export const MAX_FRAME_MS = 100
+
+/**
+ * The clock's step: `t` advanced by `dtMs` of wall-clock time (at most `MAX_FRAME_MS`) at `rate` seconds per second,
+ * then passed through `next`, which skips gaps in the data (returning the time to show) or ends the replay (null).
+ */
+export function advance(t: number, dtMs: number, rate: number, next: (t: number) => number | null = t => t): number | null {
+  return next(t + min(MAX_FRAME_MS, dtMs) / 1000 * rate)
+}
+
+export interface ReplayClock {
+  /** Where to start */
+  start: number
+  /** Seconds of replay per second of watching */
+  rate: number
+  playing: boolean
+  /** False while the data for the current moment loads: the clock waits */
+  ready?: boolean | undefined
+  /** The time to show for `t`: `t` itself, the start of the next stretch with data, or null past the end. Default: `t` */
+  next?: ((t: number) => number | null) | undefined
+  /** At the end: where to go on from, to loop. Without it the clock stops there and calls `onEnd` */
+  loop?: number | undefined
+  onEnd?: (() => void) | undefined
+}
+
+/**
+ * A replay's clock: the time shown, advanced each animation frame while `playing` and `ready`, and a setter for seeking.
+ * The step is `advance`'s.
+ */
+export function useReplayClock({ start, rate, playing, ready = true, next, loop, onEnd }: ReplayClock): [number, (t: number) => void] {
+  const [t, setShown] = useState(start)
+  // The clock steps from here, not from state, which React may update after this frame
+  const now = useRef(start)
+  const seek = useCallback((t: number) => {
+    now.current = t
+    setShown(t)
+  }, [])
+  const latest = useRef({ next, loop, onEnd })
+  useEffect(() => { latest.current = { next, loop, onEnd } })
+  useEffect(() => {
+    if (!playing || !ready) return
+    let last = performance.now()
+    let frame = requestAnimationFrame(function tick(at) {
+      const dt = at - last
+      last = at
+      const { next, loop, onEnd } = latest.current
+      const to = advance(now.current, dt, rate, next) ?? loop
+      if (to === undefined) {
+        onEnd?.()
+        return
+      }
+      seek(to)
+      frame = requestAnimationFrame(tick)
+    })
+    return () => cancelAnimationFrame(frame)
+  }, [playing, ready, rate, seek])
+  return [t, seek]
+}
