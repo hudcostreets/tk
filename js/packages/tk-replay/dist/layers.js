@@ -26,7 +26,7 @@ function trips(paths, colors) {
  * `Deck`. Spread them into the overlay's `layers`, with any of the site's own after them.
  */
 export function replayLayers(o) {
-    const { paths, heads, t, trail, pathColors, headColors, width, radius, outline, pickable = false, ids = {} } = o;
+    const { paths, heads, t, trail, pathColors, headColors, width, radius, outline, pickable = false, ids = {}, trailsProps, headsProps } = o;
     return [
         new TripsLayer({
             id: ids.trails ?? 'trails',
@@ -40,6 +40,7 @@ export function replayLayers(o) {
             getWidth: width,
             capRounded: true,
             jointRounded: true,
+            ...trailsProps,
         }),
         new ScatterplotLayer({
             id: ids.heads ?? 'heads',
@@ -58,6 +59,7 @@ export function replayLayers(o) {
                 ? { stroked: true, lineWidthUnits: 'pixels', getLineWidth: outline.width, getLineColor: outline.color, updateTriggers: { getLineColor: [outline.color.join()] } }
                 : {},
             pickable,
+            ...headsProps,
         }),
     ];
 }

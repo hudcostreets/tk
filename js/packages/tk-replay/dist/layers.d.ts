@@ -1,4 +1,6 @@
 import type { Layer } from '@deck.gl/core';
+import { type TripsLayerProps } from '@deck.gl/geo-layers';
+import { type ScatterplotLayerProps } from '@deck.gl/layers';
 import type { Heads, Paths } from './paths.js';
 export type Color = readonly [number, number, number] | readonly [number, number, number, number];
 export interface ReplayLayersOptions {
@@ -30,6 +32,9 @@ export interface ReplayLayersOptions {
         trails?: string | undefined;
         heads?: string | undefined;
     } | undefined;
+    /** Any other props for each layer, applied last: e.g. `opacity`, or radii in meters with pixel limits */
+    trailsProps?: Partial<TripsLayerProps> | undefined;
+    headsProps?: Partial<ScatterplotLayerProps> | undefined;
 }
 /**
  * The trails (a `TripsLayer`) and the heads (a `ScatterplotLayer`) at `t`, from typed arrays, for a `MapboxOverlay` or a

@@ -75,6 +75,7 @@ interface Heads {
 | `outline` | `{ color, width }`: a ring around each dot |
 | `pickable` | Dots can be hovered and clicked. A pick's `index` is the head's: `heads.paths[info.index]` is its path |
 | `ids` | `{ trails, heads }`: the layers' ids, `'trails'` and `'heads'` by default. Name them to tell picks apart from your own layers' |
+| `trailsProps`, `headsProps` | Any other props for each layer, applied last: `opacity`, or a radius in meters with pixel limits (ctbk's `radiusUnits: 'meters'`, `radiusMinPixels: 2`, `radiusMaxPixels: 5`) |
 
 The dots' positions are copied into the layer, since the next `headsAt` rewrites `heads`' arrays.
 
