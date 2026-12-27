@@ -1,6 +1,6 @@
 import type { Layer } from '@deck.gl/core'
-import { TripsLayer } from '@deck.gl/geo-layers'
-import { ScatterplotLayer } from '@deck.gl/layers'
+import { TripsLayer, type TripsLayerProps } from '@deck.gl/geo-layers'
+import { ScatterplotLayer, type ScatterplotLayerProps } from '@deck.gl/layers'
 import type { Heads, Paths } from './paths.js'
 
 export type Color = readonly [number, number, number] | readonly [number, number, number, number]
@@ -28,6 +28,9 @@ export interface ReplayLayersOptions {
   pickable?: boolean | undefined
   /** The two layers' ids, for picking and for adding layers beside them. Default `'trails'` and `'heads'` */
   ids?: { trails?: string | undefined, heads?: string | undefined } | undefined
+  /** Any other props for each layer, applied last: e.g. `opacity`, or radii in meters with pixel limits */
+  trailsProps?: Partial<TripsLayerProps> | undefined
+  headsProps?: Partial<ScatterplotLayerProps> | undefined
 }
 
 /** deck.gl's binary `TripsLayer` data for a `Paths` and its colors, made once per pair */
@@ -56,7 +59,7 @@ function trips(paths: Paths, colors: Uint8Array): object {
  * `Deck`. Spread them into the overlay's `layers`, with any of the site's own after them.
  */
 export function replayLayers(o: ReplayLayersOptions): [Layer, Layer] {
-  const { paths, heads, t, trail, pathColors, headColors, width, radius, outline, pickable = false, ids = {} } = o
+  const { paths, heads, t, trail, pathColors, headColors, width, radius, outline, pickable = false, ids = {}, trailsProps, headsProps } = o
   return [
     new TripsLayer<unknown>({
       id: ids.trails ?? 'trails',
@@ -70,6 +73,7 @@ export function replayLayers(o: ReplayLayersOptions): [Layer, Layer] {
       getWidth: width,
       capRounded: true,
       jointRounded: true,
+      ...trailsProps as object,
     }),
     new ScatterplotLayer<unknown>({
       id: ids.heads ?? 'heads',
@@ -88,6 +92,7 @@ export function replayLayers(o: ReplayLayersOptions): [Layer, Layer] {
         ? { stroked: true, lineWidthUnits: 'pixels' as const, getLineWidth: outline.width, getLineColor: outline.color as never, updateTriggers: { getLineColor: [outline.color.join()] } }
         : {},
       pickable,
+      ...headsProps as object,
     }),
   ]
 }

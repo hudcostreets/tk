@@ -28,6 +28,11 @@ describe('replayLayers', () => {
     const h = heads.props as Record<string, unknown>
     expect([trails.id, heads.id, h.pickable, h.stroked, h.getLineWidth, h.getLineColor]).toEqual(['bus-trails', 'buses', true, true, 1, [255, 255, 255]])
   })
+  it('applies other props last', () => {
+    const [trails, heads] = replayLayers(options({ trailsProps: { opacity: 0.8, widthUnits: 'meters', widthMinPixels: 1.5 }, headsProps: { radiusUnits: 'meters', radiusMinPixels: 2, radiusMaxPixels: 5 } }))
+    const [t, h] = [trails.props as Record<string, unknown>, heads.props as Record<string, unknown>]
+    expect([t.opacity, t.widthUnits, t.widthMinPixels, t.trailLength, h.radiusUnits, h.radiusMinPixels, h.radiusMaxPixels, h.getRadius]).toEqual([0.8, 'meters', 1.5, 60, 'meters', 2, 5, 4])
+  })
   it('makes the trails\' data once for a `paths` and its colors', () => {
     const data = (o: Partial<ReplayLayersOptions>) => replayLayers(options(o))[0].props.data
     const other = new Uint8Array(pathColors)
