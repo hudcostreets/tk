@@ -26,6 +26,9 @@ export declare const MODES: readonly [{
     readonly id: "bridges-tunnels";
     readonly title: "Bridges and tunnels";
 }, {
+    readonly id: "airports";
+    readonly title: "Airports";
+}, {
     readonly id: "crashes";
     readonly title: "Crashes";
 }];
