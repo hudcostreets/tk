@@ -29,7 +29,9 @@ Built packages are on the [`dist`] branch. Pin one by commit, in `package.json`:
 "tk-cfw": "https://github.com/hudcostreets/tk#<dist commit>&path:/js/packages/tk-cfw"
 ```
 
-Each [CI run] that changes a package prints the line to copy.
+Each [CI run] that changes a package prints the line to copy. Pin every tk package at the same commit.
+
+To pin or repin, edit `package.json` and run `pnpm install`: `pnpm add <url>` can re-resolve unrelated packages in the lockfile. After repinning, delete `node_modules/.vite` and restart the dev server, since Vite keeps serving its pre-bundle of the previous version.
 
 ## Developing
 
