@@ -100,7 +100,7 @@
   background: var(--tk-tg-on-bg, #4a6fa5);
 }
 .tk-tg:where([data-look="pills"]) .tk-tg-option:has(:checked) {
-  border-color: var(--tk-tg-on-bg, #4a6fa5);
+  border-color: var(--tk-tg-on-border, var(--tk-tg-on-bg, #4a6fa5));
 }
 .tk-tg:where([data-look="buttons"], [data-look="pills"]) .tk-tg-option:has(:focus-visible) {
   outline: 2px solid var(--tk-tg-focus, currentColor);
@@ -161,7 +161,7 @@
 .tk-tg-button[aria-pressed="true"] {
   color: var(--tk-tg-on-fg, #fff);
   background: var(--tk-tg-on-bg, #4a6fa5);
-  border-color: var(--tk-tg-on-bg, #4a6fa5);
+  border-color: var(--tk-tg-on-border, var(--tk-tg-on-bg, #4a6fa5));
 }
 .tk-tg-button:focus-visible {
   outline: 2px solid var(--tk-tg-focus, currentColor);
