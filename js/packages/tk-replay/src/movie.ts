@@ -37,8 +37,8 @@ export interface MovieSeekOptions {
   setT: (t: number) => void
   /** The data for `t` is loaded. Checked at each render of the hook's component and at each frame */
   ready: (t: number) => boolean
-  /** The map, once it's made */
-  map: () => MovieMap | null
+  /** The map, once it's made. Leave it out for deck without a map: the seek then waits for nothing else after deck */
+  map?: (() => MovieMap | null) | undefined
   /** For each stage. Default 2 minutes */
   timeoutMs?: number | undefined
 }
@@ -85,15 +85,17 @@ export function useMovieSeek({ on, setT, ready, map, timeoutMs }: MovieSeekOptio
     const run = async () => {
       if (!on) throw new Error('Movie mode is off')
       const diagnostic = () => {
-        const m = latest.current.map()
+        const m = latest.current.map?.()
         return { t, ready: latest.current.ready(t), drawn: drawn.current, mapLoaded: m?.loaded() ?? null, tilesLoaded: m?.areTilesLoaded() ?? null }
       }
       const step = <T,>(label: string, run: (signal: AbortSignal) => Promise<T>) => stage(`Seek to ${t}: ${label}`, run, diagnostic, timeoutMs)
       latest.current.setT(t)
       await step('data', signal => waitFor(() => latest.current.ready(t), signal))
       await step('deck draw', signal => waitFor(() => drawn.current === t, signal))
-      await step('map', signal => waitFor(() => !!latest.current.map(), signal))
-      const m = latest.current.map()!
+      const { map } = latest.current
+      if (!map) return
+      await step('map', signal => waitFor(() => !!map(), signal))
+      const m = map()!
       await step('map tiles', signal => new Promise<void>((resolve, reject) => {
         const cleanup = () => { m.off('idle', check); signal.removeEventListener('abort', abort) }
         const abort = () => { cleanup(); reject(new Error('Seek aborted')) }

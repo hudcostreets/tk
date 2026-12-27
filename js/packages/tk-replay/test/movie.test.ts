@@ -69,6 +69,20 @@ describe('useMovieSeek', () => {
     await Promise.all([a, b])
     expect([first, result.current.t, order]).toEqual([1, 2, [1, 2]])
   })
+  it('waits for no map without one', async () => {
+    const loaded = new Set([5])
+    const { result } = renderHook(() => {
+      const [t, setT] = useState(0)
+      return { t, ...useMovieSeek({ on: true, setT, ready: t => loaded.has(t) }) }
+    })
+    let done = false
+    const seeking = result.current.seek(5).then(() => { done = true })
+    await flush()
+    const before = done
+    act(() => result.current.onFrame(5))
+    await seeking
+    expect([before, done, result.current.t]).toEqual([false, true, 5])
+  })
   it('works only in movie mode', async () => {
     await expect(movie({ on: false }).result.current.seek(5)).rejects.toThrow('Movie mode is off')
   })

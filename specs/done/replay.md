@@ -12,6 +12,7 @@
   - The map stage waits for `idle` with tiles loaded, as ctbk's does.
   - The site puts `seek` on `window` itself, as `__replay` or `__tl`, by time or frame index. `stage()` is ctbk's `captureStage`, exported for a site's own steps.
 - **Varints**: not yet, per Order 3.
+- **Recording in the browser** (`tk-replay/record`), added at Ryan's request the same day, so visitors can download videos. ctbk renders its videos outside the browser instead: Playwright and ffmpeg on localhost, or AWS Batch behind sign-in on a preview Worker. `recordMovie` seeks each frame, draws it onto an `OffscreenCanvas` (the site draws its HTML overlays itself), and encodes it with WebCodecs and mediabunny, as H.264 in MP4 or VP9/AV1 in WebM. It's a separate entry point, so mediabunny loads only for recording. `useMovieSeek`'s `map` became optional for deck without a map. In the demo, Chrome recorded 300 frames at 1280×588 in 7 s (1.8 MB), and cancelled cleanly part way.
 - **Demo**: `js/demo#tk-replay`, made-up vehicles on a square street grid with play and pause, a time slider, the vehicle count, rate, trail, `hold`, and click-to-pick (which hides the other trails through `pathColors` alpha). Checked in Chrome: 61 fps with 279 vehicles, and `hold` keeps quiet ones on (at 58:20, 6 on the map becomes 12).
 
 ## Why

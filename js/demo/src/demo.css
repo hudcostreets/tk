@@ -135,3 +135,9 @@ p {
   border-radius: 4px;
   overflow: hidden;
 }
+.replay-record {
+  margin-top: 0.5rem;
+}
+.replay-record video {
+  border-radius: 4px;
+}

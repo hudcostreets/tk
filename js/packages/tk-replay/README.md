@@ -7,6 +7,7 @@ Vehicles moving along timed paths on a map, drawn with [deck.gl]: buses replayed
 - [`replayLayers`](#replaylayers): the trails and the dots, for a deck.gl overlay.
 - [`useReplayClock`](#usereplayclock): playback, some minutes per second.
 - [`useMovieSeek`](#usemovieseek): a movie mode, for a recorder that screenshots moment by moment.
+- [`tk-replay/record`](#recording-a-video-tk-replayrecord): recording a video in the browser, for visitors to download.
 
 ```tsx
 import { MapboxOverlay } from '@deck.gl/mapbox'
@@ -94,6 +95,8 @@ For a recorder (Playwright, [scrns]) that steps through moments and screenshots 
 - **`seek(t)`** shows `t` and resolves once it's on screen. That's when its data is loaded (`ready(t)`), deck has drawn a frame of it, and the map's tiles are loaded and drawn (its `idle`). A stage that hangs rejects after `timeoutMs` (2 minutes by default), naming itself and the state it was waiting on. Seeks run one at a time.
 - **`onFrame(t)`**: call it from deck's `onAfterRender` with the moment the drawn layers show, or null for a frame without data. Keep that moment beside the layers you give the overlay, set when you set them.
 
+`map` is optional: without one (deck alone, as in the demo), a seek resolves once deck has drawn.
+
 Put `seek` on `window` for the recorder in whatever shape it expects:
 
 ```ts
@@ -107,9 +110,38 @@ useEffect(() => {
 
 `stage(label, run, diagnostic, timeoutMs)` is the timeout behind each stage, for a site's own steps (fetching a day's data before a seek, say).
 
+## Recording a video (`tk-replay/record`)
+
+A visitor's browser can make the video itself. It seeks each frame, draws it onto a canvas of the video's size, and encodes it with WebCodecs into an MP4 (H.264), or a WebM where the browser can't encode H.264. There's no server, sign-in or queue. It's a separate entry point, so pages load [mediabunny], the muxer, only when they record; `await import('tk-replay/record')` loads it on first use.
+
+```ts
+const { recordMovie, drawCanvases, saveMovie } = await import('tk-replay/record')
+const video = await recordMovie({
+  times: movieTimes(from, to, 30, 30),   // 30 s at 30 fps
+  seek: movie.seek,                      // useMovieSeek's
+  width: 1080, height: 1080, fps: 30,
+  draw: (ctx, t) => {
+    ctx.fillStyle = background
+    ctx.fillRect(0, 0, ctx.canvas.width, ctx.canvas.height)
+    drawCanvases(ctx, [map.getCanvas(), deckCanvas])
+    drawClock(ctx, t)                    // and the key, and the map's attribution
+  },
+  onProgress: (done, total) => setProgress(done / total),
+  signal: abort.signal,
+})
+saveMovie(video, 'rush-hour')            // or show video.blob in a <video> first
+```
+
+- **`times`**: one moment per frame. `movieTimes(from, to, seconds, fps)` spaces them evenly from `from`, as njt's `movie.mjs` does.
+- **`draw`** gets a cleared canvas for each frame, after its seek. A screenshot would capture the page as shown, but here only canvases come through. Draw anything the page shows as HTML yourself: the clock, the key, a header, the map's attribution. To keep their pixels for `drawImage`, deck's canvas preserves its drawing buffer by default. MapLibre's needs `canvasContextAttributes: { preserveDrawingBuffer: true }`.
+- **Size** is independent of the screen: the canvases are scaled to fill the frame. To record at a size or aspect other than the page's, record a movie-mode copy of the page at that size, in a hidden iframe, through its `seek` (as ctbk's Movie Studio previews in an iframe).
+- **`canRecord(width, height)`** says whether this browser can encode it, to show or hide a Record button. Current Chrome, Edge, Safari and Firefox have WebCodecs.
+- **Speed**: the demo records 300 frames at 1280×588 in about 7 seconds. A map page is slower, since each frame waits for its tiles.
+
 ## Where it came from
 
 njt's bus replay and live map (`headsAt`, `hold`, the binary trails, the clock's tab clamp, seeking by time) and ctbk's ride animation (the staged seek with a timeout at each stage). See [`specs/done/replay.md`](../../../specs/done/replay.md).
 
 [deck.gl]: https://deck.gl
 [scrns]: https://www.npmjs.com/package/scrns
+[mediabunny]: https://mediabunny.dev
