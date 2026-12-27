@@ -1,4 +1,4 @@
-const { ceil, floor, log10, max, round } = Math
+const { ceil, floor, log10, max } = Math
 
 export interface TicksOpts {
   /** About how many steps (default 6). */
@@ -21,9 +21,11 @@ export function niceTicks(lo: number, hi: number, { n = 6, steps = [1, 2, 2.5, 5
   if (minStep !== undefined) step = max(step, minStep)
   const first = (cover ? floor(lo / step + 1e-9) : ceil(lo / step - 1e-9)) * step
   const last = cover ? ceil(hi / step - 1e-9) * step : hi
+  // Rounded to the step's precision (2.5 × 10^k needs a digit more), so 0.1 + 0.2 is 0.3
+  const digits = max(0, ceil(-log10(step) - 1e-9) + 1)
   const out: number[] = []
   // `|| 0`: a tick at a `lo` just under zero would label `-0`
-  for (let i = 0, v = first; v <= last + step * 1e-9; v = first + ++i * step) out.push(round(v * 1e6) / 1e6 || 0)
+  for (let i = 0, v = first; v <= last + step * 1e-9; v = first + ++i * step) out.push(Number(v.toFixed(digits)) || 0)
   return out
 }
 
