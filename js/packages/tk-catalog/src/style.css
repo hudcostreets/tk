@@ -1,0 +1,85 @@
+/* `tk-catalog`. Set the variables on the table, an ancestor, or `:root`. Defaults follow the text color. */
+
+.tk-cat {
+  overflow-x: auto;
+  container-type: inline-size;
+}
+.tk-cat-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--tk-cat-font-size, 0.92rem);
+}
+.tk-cat-table th {
+  text-align: left;
+  font-size: 0.87em;
+  font-weight: 400;
+  color: var(--tk-cat-muted, color-mix(in srgb, currentColor 65%, transparent));
+}
+.tk-cat-table th,
+.tk-cat-table td {
+  padding: 0.5rem 1rem 0.5rem 0;
+  border-bottom: 1px solid var(--tk-cat-border, color-mix(in srgb, currentColor 20%, transparent));
+  vertical-align: top;
+}
+.tk-cat-what {
+  width: 34%;
+}
+.tk-cat-covers {
+  width: 22%;
+}
+.tk-cat-source {
+  width: 20%;
+  color: var(--tk-cat-muted, color-mix(in srgb, currentColor 65%, transparent));
+}
+.tk-cat-holder {
+  display: block;
+  font-weight: 600;
+  color: var(--tk-cat-holder-fg, inherit);
+  text-decoration: none;
+}
+.tk-cat-holder:hover {
+  text-decoration: underline;
+}
+.tk-cat-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.1rem 0.75rem;
+}
+/* The row a link from a peer points at */
+.tk-cat-table tr:target {
+  background: var(--tk-cat-target-bg, color-mix(in srgb, currentColor 8%, transparent));
+}
+.tk-cat-failed {
+  color: var(--tk-cat-muted, color-mix(in srgb, currentColor 65%, transparent));
+}
+
+/* A card per row */
+@container (max-width: 640px) {
+  .tk-cat-table thead {
+    display: none;
+  }
+  .tk-cat-table tr {
+    display: grid;
+    gap: 0.2rem;
+    padding: 0.6rem 0;
+    border-bottom: 1px solid var(--tk-cat-border, color-mix(in srgb, currentColor 20%, transparent));
+  }
+  .tk-cat-table td {
+    display: block;
+    width: auto;
+    padding: 0;
+    border: 0;
+  }
+  .tk-cat-what {
+    font-weight: 600;
+  }
+  .tk-cat-holder {
+    display: inline;
+    margin-right: 0.75rem;
+  }
+  .tk-cat-where {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.1rem 0;
+  }
+}

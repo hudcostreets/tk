@@ -1,6 +1,6 @@
 # `tk`: shared code for data sites and the pipelines behind them
 
-**Status:** agreed 2026-12-19; cut down 2026-12-20, after comparing the code each planned package would replace. `tk-cfw`, `tk-multi-select`, `tk-tooltip` and `tk-toggle` are built. Covers [ctbk], [hbt], [path], [crashes] and njt (`~/c/hccs/{ctbk,hbt,path,crashes,njt}`). [disky] (branch `cloud`) and [awair] (`~/c/{disky,awair}`) are there to check that nothing here only suits HCCS. Paths below are in those repos, so re-check them before lifting anything: other sessions are active there.
+**Status:** agreed 2026-12-19; cut down 2026-12-20, after comparing the code each planned package would replace. `tk-cfw`, `tk-multi-select`, `tk-tooltip`, `tk-toggle` and `tk-catalog` are built. Covers [ctbk], [hbt], [path], [crashes] and njt (`~/c/hccs/{ctbk,hbt,path,crashes,njt}`). [disky] (branch `cloud`) and [awair] (`~/c/{disky,awair}`) are there to check that nothing here only suits HCCS. Paths below are in those repos, so re-check them before lifting anything: other sessions are active there.
 
 **Goal:** fixes and features made in one project reach the others, without any project giving up control of how it looks or runs. **Each project keeps its own repo and its own infrastructure**, declared as code wherever possible. What's shared is libraries, pinned by SHA.
 
@@ -34,7 +34,7 @@ Packages are named for what they do, `tk-<package>`, not for a layer such as "ui
 | `tk-tooltip` (React) | Hover, keyboard focus, dismiss; the renderer use-kbd's `SpeedDial` takes. Options: tips the pointer can move into (ctbk), click to pin open (disky), a table cell as the target, and neighbors swapping at once (disky) | ctbk `www/src/components/Tip.tsx`, disky `site/src/Tooltip.tsx` | ctbk, path, hbt, njt, awair, disky |
 | `tk-toggle` (React) | A row of joined buttons, exactly one on. Native radios underneath (below): text or icons, a tooltip per option, disabled options. Colors come from CSS variables | njt `www/src/components/Segmented.tsx`, for the markup; hbt `www/src/components/Toggle.tsx`, for the features | hbt, path, ctbk, njt, disky; pltly's plot toggles |
 | `tk-og` (TS, for Workers) | Drawing link-preview cards: font widths, text fitting, rasterizing. And caching: a card that does real work is stored globally (R2, keyed by its data's version, not the deploy), and fetches the same API URLs its page will, so the page is warm when someone clicks through (crashes' `specs/d1-rows-read.md` §3). The cards themselves stay in each project | disky `packages/pages-kit/src/og/{interMetrics,text,render}.ts`, which path's and crashes' `www/worker/og/` began as copies of | disky, path, crashes |
-| `tk-catalog` (TS + React) | One `/catalog.json` format for each site's data, a validator, and the Data page's table showing a site's rows beside its peers' (`specs/data-catalog.md`) | njt `www/src/lib/catalog.ts`, `www/src/pages/DataPage.tsx` | njt, path; then hbt, ctbk, crashes |
+| `tk-catalog` (TS + React) | One `/catalog.json` format for each site's data, a validator, and the Data page's table showing a site's rows beside its peers' (`specs/done/data-catalog.md`) | njt `www/src/lib/catalog.ts`, `www/src/pages/DataPage.tsx` | njt, path; then hbt, ctbk, crashes |
 
 ### What differs on purpose, and what doesn't
 
@@ -130,7 +130,7 @@ Take one package through to a consumer pinning it before starting the next. Each
 4. **`tk-cfw`'s `rows-read`:** published 2026-12-27, from crashes' D1 fixes. crashes swaps its own copy for it first, which runs its 35 rows-read tests against a local D1 through the shared one. Then ctbk and emoji.
 5. **crashes:** `alerts`, for `njsp-snapshot`'s three problem alerts, which never say when they're over (crashes' `specs/tk-alerts.md`, 2026-12-27). No `clock` (above).
 6. **`tk-og`.** Its card store waits on crashes' bucket decision (its notebook, #18d).
-7. **`tk-catalog`:** after `tk-toggle`'s adoptions. njt first, then path, which gets its first Data page.
+7. **`tk-catalog`:** published 2026-12-27, ahead of `tk-toggle`'s adoptions since it's small. njt first, then path, which gets its first Data page.
 
 ## Built so far
 
@@ -168,6 +168,13 @@ Take one package through to a consumer pinning it before starting the next. Each
   - **`batch()` is counted**, since ctbk, emoji and electeds use it, and D1's own `batch` is given its own statements, not the wrappers. Sessions from `withSession()` are counted too.
   - **`meterRowsRead`** does what crashes' `handle` did by hand: wrap each binding, set `X-D1-Rows-Read`, and report a request over its budget. The budget can be per route, and `over` replaces the default `console.warn`. **`meterCronRowsRead`** does the same for a `scheduled` handler (ctbk's and emoji's reads are mostly in crons). Both wait for work deferred with `ctx.waitUntil` before checking the budget, since ctbk defers some of its reads.
   - **D1 types** are structural, as the bucket types are; `test/workers.test-d.ts` checks that Cloudflare's own `D1Database` fits.
+- `tk-catalog` ([README](../js/packages/tk-catalog/README.md)), from njt's Data page and `specs/done/data-catalog.md`. What changed from that proposal on the way:
+  - **A mode this version doesn't know** skips that dataset, with a warning, rather than rejecting the peer's whole catalog. Otherwise a peer starting a new mode would blank its rows on every site that hadn't upgraded.
+  - **`peerModes`**, not `modes`: it limits only the peers' rows, so a site can't hide its own by mistake.
+  - **Links are http(s) only**, since a peer's `javascript:` link would otherwise reach an `href`.
+  - **A peer's own data links to its row** on the peer's Data page (`<data>#<id>`); a site's own rows carry their `id` for that.
+  - **`CatalogTable` is one mode's table.** The page renders the sections, so njt keeps its section ids (`rail`, not `commuter-rail`).
+  - **Cards** come from a container query, not the viewport's width.
 
 Before a package here depends on another: on `dist`, such a dependency names the branch, not a SHA (as in pyrmts). Pinning one package doesn't pin its sibling; only the consumer's lockfile does. No package needs one yet: `tk-multi-select` and `tk-toggle` take the tooltip as a prop. A fix isn't simple, either: a `dist` commit can't name its own SHA, and pinning the sibling at an earlier commit gives consumers a second copy of it unless they pin that commit too. A peer dependency, pinned by the consumer, is the likelier answer.
 

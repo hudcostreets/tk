@@ -120,6 +120,18 @@ Each site lists the peer catalogs it shows, as a config value. It does not disco
 - `<CatalogTable>` in `js/demo`, checked at desktop width and on a phone (Playwright `devices['Pixel 7']`).
 - Published to `dist`, with a consumer spec written for njt.
 
+
+## As built (2026-12-27)
+
+`js/packages/tk-catalog`, published to `dist`; njt's adoption spec is `njt/specs/tk-catalog.md`. Decisions on the way, beyond the above:
+
+- **An unknown mode** skips that dataset with a warning, rather than rejecting the catalog: a peer that starts a mode before every site has upgraded shouldn't blank its other rows. Wrong version, missing fields, unknown holders, ids used twice and non-http(s) links still reject it, with a `CatalogError` naming where.
+- **`mergeCatalogs(own, peers, { peerModes, here })`**: `peerModes` limits only peers' rows; `here` is the Where column for the site's own data (njt: `This site`, `/files`).
+- **A peer's own data** shows its host ("pa.hccs.dev") and links to `<data>#<id>`. A site's own rows carry the dataset `id` as their element id, highlighted by `:target`.
+- **`CatalogTable` renders one mode's rows**; the page renders sections and headings, keeping its own ids. `PeerFailed` is the one line for a peer that didn't load; `Peer` (`{ catalog, data }`) is how a site lists them.
+- **`duplicateLinks`** compares first links as absolute URLs, so a site's own relative links compare too. `mergeCatalogs` warns for each.
+- **Cards** below 640 px of the table's container, not the viewport.
+
 [njt data]: https://njt.hccs.dev/data
 [explorer]: https://njridership.jimmybot.com/
 [path]: https://pa.hccs.dev

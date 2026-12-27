@@ -1,6 +1,7 @@
 {
   "files": [],
   "references": [
+    { "path": "./packages/tk-catalog" },
     { "path": "./packages/tk-cfw" },
     { "path": "./packages/tk-multi-select" },
     { "path": "./packages/tk-toggle" },
