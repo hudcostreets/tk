@@ -46,8 +46,11 @@ export function useReplayClock({ start, rate, playing, ready = true, next, loop,
   }, [])
   const latest = useRef({ next, loop, onEnd, ready })
   useEffect(() => { latest.current = { next, loop, onEnd, ready } })
+  // Only `false` stops the loop. A function is asked each frame through `latest`, so a new one each render (an inline
+  // one) doesn't restart it, which would reset `last` and lose part of a frame's step
+  const waiting = ready === false
   useEffect(() => {
-    if (!playing || !ready) return
+    if (!playing || waiting) return
     let last = performance.now()
     let frame = requestAnimationFrame(function tick(at) {
       const dt = at - last
@@ -66,6 +69,6 @@ export function useReplayClock({ start, rate, playing, ready = true, next, loop,
       frame = requestAnimationFrame(tick)
     })
     return () => cancelAnimationFrame(frame)
-  }, [playing, ready, rate, seek])
+  }, [playing, waiting, rate, seek])
   return [t, seek]
 }

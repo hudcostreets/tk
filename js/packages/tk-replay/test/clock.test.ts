@@ -46,6 +46,12 @@ describe('useReplayClock', () => {
     frames(2)
     expect([waited, t()]).toEqual([48, 80])
   })
+  it('keeps one loop when `ready` is a new function each render, as an inline one is', () => {
+    const cancel = vi.spyOn(window, 'cancelAnimationFrame')
+    const { result } = renderHook(() => useReplayClock({ start: 0, rate: 1000, playing: true, ready: t => t >= 0 }))
+    for (let i = 0; i < 5; i++) frames(1)
+    expect([Math.round(result.current[0]), cancel.mock.calls.length]).toEqual([80, 0])
+  })
   it('loops', () => {
     const { result } = clock({ next: t => t <= 40 ? t : null, loop: 0 })
     frames(3)
