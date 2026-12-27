@@ -3,11 +3,11 @@
  * `SEARCH crashes USING INDEX dt_severity (dt<?)` and read all 7.1M crashes on every page view. D1 can't be told to
  * refuse such a query, so count what each request reads instead, from each statement's `meta.rows_read`.
  */
-/** A statement's result, as far as counting goes. */
+/** A statement's result, as far as counting goes. D1 always returns `meta`; test fakes may not, and count as 0. */
 export interface D1Counted {
     results: unknown[];
-    meta: {
-        rows_read: number;
+    meta?: {
+        rows_read?: number;
     };
 }
 /**
