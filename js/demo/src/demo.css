@@ -75,3 +75,18 @@ p {
   font-size: 0.75em;
   opacity: 0.8;
 }
+.chart {
+  display: block;
+  width: 100%;
+  max-width: 480px;
+  overflow: visible;
+}
+.chart polyline {
+  fill: none;
+  stroke: color-mix(in srgb, currentColor 45%, transparent);
+  stroke-width: 1.5;
+}
+.chart circle {
+  fill: #3b82f6;
+  cursor: pointer;
+}

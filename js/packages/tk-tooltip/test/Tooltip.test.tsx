@@ -3,7 +3,7 @@ import { act, cleanup, render, screen } from '@testing-library/react'
 import { userEvent } from '@testing-library/user-event'
 import { createRef, type ReactNode } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { AnchorTooltip, TitleTooltip, Tooltip, TooltipGroup } from '../src/index.js'
+import { AnchorTooltip, TitleTooltip, Tooltip, TooltipGroup, pointAt } from '../src/index.js'
 
 // happy-dom's viewport has no size, so Floating UI would shift every tip into its top left corner
 beforeEach(() => {
@@ -144,6 +144,65 @@ describe('Tooltip', () => {
     await user.hover(screen.getByRole('button'))
     expect(screen.getByRole('tooltip').querySelector('svg')?.getAttribute('class')).toBe('tk-tip-arrow')
   })
+
+  it('`maxWidth` sets the tip\'s `--tk-tip-max-width`: a number in pixels, or any CSS length', async () => {
+    const user = userEvent.setup()
+    render(
+      <>
+        <Tooltip content="A" delay={0} maxWidth={360}><button>a</button></Tooltip>
+        <Tooltip content="B" delay={0} maxWidth="20em"><button>b</button></Tooltip>
+        <Tooltip content="C" delay={0}><button>c</button></Tooltip>
+      </>,
+    )
+    const widths: string[] = []
+    for (const name of ['a', 'b', 'c']) {
+      await user.hover(screen.getByRole('button', { name }))
+      widths.push(screen.getByRole('tooltip').style.getPropertyValue('--tk-tip-max-width'))
+    }
+    expect(widths).toEqual(['360px', '20em', ''])
+  })
+
+  it('`closeDelay` keeps it open that long after the pointer leaves', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
+    render(<Tooltip content="Card" delay={0} closeDelay={200}><button>In</button></Tooltip>)
+    const button = screen.getByRole('button')
+    await user.hover(button)
+    await user.unhover(button)
+    const left = tips()
+    act(() => { vi.advanceTimersByTime(200) })
+    expect([left, tips()]).toEqual([['Card'], []])
+  })
+
+  describe('a child that drops the tip\'s ref', () => {
+    function Plain({ label }: { label: string }) {
+      return <button>{label}</button>
+    }
+
+    it('warns once, naming the child', async () => {
+      const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+      const { rerender } = render(<Tooltip content="Floor"><Plain label="≥0" /></Tooltip>)
+      rerender(<Tooltip content="Floor"><Plain label="≥1" /></Tooltip>)
+      expect(warn.mock.calls).toEqual([[
+        "tk-tooltip: <Plain> didn't pass the tip's ref on to a DOM element, so its tip can't open. "
+        + 'Pass the ref and props it gets on to a DOM element (React 19: `ref` is a prop), or wrap it in a <span>.',
+      ]])
+      warn.mockRestore()
+    })
+
+    it('says nothing for a DOM element, wrapped content, or no content', async () => {
+      const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+      render(
+        <>
+          <Tooltip content="A"><button>a</button></Tooltip>
+          <Tooltip content="B">text</Tooltip>
+          <Tooltip content={null}><Plain label="c" /></Tooltip>
+        </>,
+      )
+      expect(warn.mock.calls).toEqual([])
+      warn.mockRestore()
+    })
+  })
 })
 
 describe('TooltipGroup', () => {
@@ -194,6 +253,33 @@ describe('AnchorTooltip', () => {
     await vi.waitFor(() => expect(tip().style.transform).toBe('translate(494px, 120px)'))
     rerender(<AnchorTooltip title="Theme" anchor={b} />)
     await vi.waitFor(() => expect([tip().textContent, tip().style.transform]).toEqual(['Theme', 'translate(494px, 320px)']))
+  })
+
+  describe('at a point (`pointAt`)', () => {
+    const tip = () => screen.getByRole('tooltip')
+
+    it('in viewport pixels', async () => {
+      const { rerender } = render(<AnchorTooltip title="9:41" anchor={pointAt(300, 200)} placement="top" />)
+      // Above the point (6px gap), centered on it
+      await vi.waitFor(() => expect(tip().style.transform).toBe('translate(300px, 194px)'))
+      rerender(<AnchorTooltip title="9:42" anchor={pointAt(310, 200)} placement="top" />)
+      await vi.waitFor(() => expect(tip().style.transform).toBe('translate(310px, 194px)'))
+    })
+
+    it('from an element\'s corner, in pixels', async () => {
+      const box = anchor(100)
+      render(<AnchorTooltip title="9:41" anchor={pointAt(10, 20, box)} placement="top" />)
+      await vi.waitFor(() => expect(tip().style.transform).toBe('translate(510px, 114px)'))
+    })
+
+    it('in an SVG element\'s own units, through its screen transform', async () => {
+      const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg')
+      document.body.append(svg)
+      // A `viewBox` drawn at twice its size, its origin at (100, 50) in the viewport
+      svg.getScreenCTM = () => ({ a: 2, b: 0, c: 0, d: 2, e: 100, f: 50 }) as DOMMatrix
+      render(<AnchorTooltip title="9:41" anchor={pointAt(10, 20, svg)} placement="top" />)
+      await vi.waitFor(() => expect(tip().style.transform).toBe('translate(120px, 84px)'))
+    })
   })
 })
 

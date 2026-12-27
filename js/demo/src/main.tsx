@@ -1,8 +1,8 @@
-import { StrictMode, useState, type ReactNode } from 'react'
+import { StrictMode, useRef, useState, type ReactNode } from 'react'
 import { createRoot } from 'react-dom/client'
 import { MultiSelect, type Empty, type Group, type Item, type MultiSelectProps } from 'tk-multi-select'
 import 'tk-multi-select/style.css'
-import { AnchorTooltip, Tooltip, TooltipGroup } from 'tk-tooltip'
+import { AnchorTooltip, Tooltip, TooltipGroup, pointAt } from 'tk-tooltip'
 import 'tk-tooltip/style.css'
 import './demo.css'
 import { Catalogs } from './catalog.js'
@@ -102,6 +102,27 @@ function Dial() {
   )
 }
 
+/** Riders a day, Mon–Sun: a tip at each point, in the SVG's own units, so it lands right at any width. */
+const RIDERS = [['Mon', 61], ['Tue', 66], ['Wed', 68], ['Thu', 65], ['Fri', 58], ['Sat', 31], ['Sun', 26]] as const
+function Chart() {
+  const svg = useRef<SVGSVGElement>(null)
+  const [hover, setHover] = useState<number | null>(null)
+  const x = (i: number) => 20 + i * 43
+  const y = (v: number) => 90 - v
+  const day = hover === null ? null : RIDERS[hover]
+  return (
+    <>
+      <svg ref={svg} className="chart" viewBox="0 0 300 100" onMouseLeave={() => setHover(null)}>
+        <polyline points={RIDERS.map(([, v], i) => `${x(i)},${y(v)}`).join(' ')} />
+        {RIDERS.map(([d, v], i) => <circle key={d} cx={x(i)} cy={y(v)} r={hover === i ? 5 : 3.5} onMouseEnter={() => setHover(i)} />)}
+      </svg>
+      {day && svg.current && hover !== null && (
+        <AnchorTooltip anchor={pointAt(x(hover), y(day[1]), svg.current)} placement="top" arrow title={`${day[0]}: ${day[1]}k riders`} />
+      )}
+    </>
+  )
+}
+
 const TABLE = [
   { row: 'Row A', values: [1204, 1187, 1320] },
   { row: 'Row B', values: [987, 1012, 954] },
@@ -118,6 +139,7 @@ function Tooltips() {
           <Tooltip content="A tip on a button"><button>Plain</button></Tooltip>
           <Tooltip content="With an arrow" arrow><button>Arrow</button></Tooltip>
           <Tooltip content="A long tip wraps at the width cap (--tk-tip-max-width), or at the room left in the viewport, whichever is less." placement="bottom"><button>Long</button></Tooltip>
+          <Tooltip content="This one is at most 12em wide (maxWidth), so it wraps sooner than the others." maxWidth="12em" placement="bottom"><button>Narrow</button></Tooltip>
           <span>Text in a <Tooltip content="Text is wrapped in a span">wrapped span</Tooltip>.</span>
         </div>
       </section>
@@ -133,6 +155,7 @@ function Tooltips() {
         <div className="row">
           <Tooltip content={<>A <a href="#tk-tooltip">link</a> the pointer can reach</>} interactive><button>Interactive</button></Tooltip>
           <Tooltip content={<>Pinned, its text can be selected and its <a href="#tk-tooltip">links</a> clicked</>} pinnable><span className="pin">Pinnable text</span></Tooltip>
+          <Tooltip content="Stays 300 ms after the pointer leaves (closeDelay)" closeDelay={300}><button>Lingers</button></Tooltip>
         </div>
       </section>
       <section>
@@ -156,6 +179,11 @@ function Tooltips() {
         <h2>A renderer for use-kbd's <code>SpeedDial</code></h2>
         <p><code>AnchorTooltip</code> points at the element it's given, and follows it from one render to the next.</p>
         <Dial />
+      </section>
+      <section>
+        <h2>At a point</h2>
+        <p><code>AnchorTooltip</code> with <code>pointAt(x, y, svg)</code>: a point in the SVG's own units, mapped through its <code>viewBox</code>. Resize the window: the tips still land on the points.</p>
+        <Chart />
       </section>
     </>
   )
