@@ -17,8 +17,8 @@ export interface MovieSeekOptions {
     setT: (t: number) => void;
     /** The data for `t` is loaded. Checked at each render of the hook's component and at each frame */
     ready: (t: number) => boolean;
-    /** The map, once it's made */
-    map: () => MovieMap | null;
+    /** The map, once it's made. Leave it out for deck without a map: the seek then waits for nothing else after deck */
+    map?: (() => MovieMap | null) | undefined;
     /** For each stage. Default 2 minutes */
     timeoutMs?: number | undefined;
 }
