@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest'
-import { meterRowsRead, rowsRead, RowsRead, type D1Counted, type D1Like, type D1Statement, type OverBudget } from '../src/index.js'
+import { meterCronRowsRead, meterRowsRead, rowsRead, RowsRead, type D1Counted, type D1Like, type D1Statement, type OverBudget } from '../src/index.js'
 
 /** A D1 stand-in: each SQL string has fixed rows and a fixed rows-read count. Records what `batch` was given. */
 function fakeD1(tables: Record<string, { rows: Record<string, unknown>[]; read: number }>) {
@@ -125,4 +125,73 @@ test('`meterRowsRead` copies a response whose headers can\'t change', async () =
 
 test('`rowsRead` is null without the header', () => {
   expect(rowsRead(new Response('x'))).toBe(null)
+})
+
+const later = () => new Promise(resolve => setTimeout(resolve, 5))
+
+/** An `ExecutionContext` stand-in that keeps what's passed to `waitUntil`. */
+function fakeCtx() {
+  const waits: Promise<unknown>[] = []
+  return { ctx: { waitUntil: (p: Promise<unknown>) => { waits.push(p) } }, drain: async () => { for (let i = 0; i < waits.length; i++) await waits[i] } }
+}
+
+test('`meterRowsRead` counts work deferred with `waitUntil` toward the budget, not the header', async () => {
+  const reports: OverBudget[] = []
+  const handle = meterRowsRead(async (_request: Request, env: Env, ctx: { waitUntil(p: Promise<unknown>): void }) => {
+    await env.CRASHES_DB.prepare('UPDATE runs SET done = 1').run()
+    // Deferred work that defers more in turn, as a cache write might. It starts later, as a real query would finish
+    ctx.waitUntil(later().then(() => env.CRASHES_DB.prepare('SELECT * FROM crashes WHERE cc = ?').bind(9).all()).then(() => {
+      ctx.waitUntil(env.CRASHES_DB.prepare('SELECT count(*) AS n FROM crashes').all())
+    }))
+    return new Response('ok')
+  }, { bindings: ['CRASHES_DB'], budget: 100, over: r => reports.push(r) })
+  const { ctx, drain } = fakeCtx()
+  const res = await handle(new Request('https://api.test/cached'), env(), ctx)
+  expect(rowsRead(res)).toBe(1)
+  expect(reports).toEqual([])
+  await drain()
+  expect(reports).toEqual([{
+    path: '/cached',
+    search: '',
+    rows_read: 7_100_003,
+    budget: 100,
+    queries: [
+      { sql: 'UPDATE runs SET done = 1', rows_read: 1 },
+      { sql: 'SELECT * FROM crashes WHERE cc = ?', rows_read: 2 },
+      { sql: 'SELECT count(*) AS n FROM crashes', rows_read: 7_100_000 },
+    ],
+  }])
+})
+
+test('`meterCronRowsRead` reports a run over its cron\'s budget, deferred work included', async () => {
+  const reports: OverBudget[] = []
+  const scheduled = meterCronRowsRead(async (_controller: { cron: string }, env: Env, ctx: { waitUntil(p: Promise<unknown>): void }) => {
+    await env.CRASHES_DB.prepare('SELECT * FROM crashes WHERE cc = ?').bind(9).all()
+    ctx.waitUntil(env.OTHER_DB.prepare('UPDATE runs SET done = 1').run())
+  }, { bindings: ['CRASHES_DB', 'OTHER_DB'], budget: cron => (cron === '0 * * * *' ? 1_000 : 2), over: r => reports.push(r) })
+  const hourly = fakeCtx()
+  await scheduled({ cron: '0 * * * *' }, env(), hourly.ctx)
+  await hourly.drain()
+  const minutely = fakeCtx()
+  await scheduled({ cron: '* * * * *' }, env(), minutely.ctx)
+  expect(reports).toEqual([])
+  await minutely.drain()
+  expect(reports).toEqual([{
+    cron: '* * * * *',
+    rows_read: 3,
+    budget: 2,
+    queries: [
+      { sql: 'SELECT * FROM crashes WHERE cc = ?', rows_read: 2 },
+      { sql: 'UPDATE runs SET done = 1', rows_read: 1 },
+    ],
+  }])
+})
+
+test('without a context, `meterCronRowsRead` checks the budget as soon as the run ends', async () => {
+  const reports: OverBudget[] = []
+  const scheduled = meterCronRowsRead(async (_controller: { cron: string }, env: Env) => {
+    await env.CRASHES_DB.prepare('SELECT count(*) AS n FROM crashes').all()
+  }, { bindings: ['CRASHES_DB'], over: r => reports.push(r) })
+  await scheduled({ cron: '* * * * *' }, env())
+  expect(reports.map(r => r.rows_read)).toEqual([7_100_000])
 })

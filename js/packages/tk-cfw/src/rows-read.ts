@@ -111,46 +111,105 @@ export function rowsRead(response: Response): number | null {
   return value === null ? null : Number(value)
 }
 
-/** A request that read more rows than its budget. */
-export interface OverBudget {
-  path: string
-  search: string
+/** A request or cron run that read more rows than its budget. */
+export type OverBudget = {
   rows_read: number
   budget: number
   queries: QueryRows[]
-}
+} & ({ path: string; search: string } | { cron: string })
 
-export interface MeterOptions<E> {
+export interface MeterOptions<E, K> {
   /** The env's D1 bindings to count. */
   bindings: readonly (keyof E & string)[]
-  /** Rows a request may read: one number, or per request, e.g. by route. 50,000 by default. */
-  budget?: number | ((url: URL) => number)
-  /** What to do with a request over its budget. By default, `console.warn` it as one line of JSON, for Workers Logs. */
+  /** Rows a run may read: one number, or per run (by request URL, or by cron). 50,000 by default. */
+  budget?: number | ((key: K) => number)
+  /** What to do with a run over its budget. By default, `console.warn` it as one line of JSON, for Workers Logs. */
   over?: (report: OverBudget) => void
 }
 
 export const DEFAULT_ROWS_BUDGET = 50_000
 
+/** The parts of an `ExecutionContext` this module uses. */
+interface WaitUntil {
+  waitUntil(promise: Promise<unknown>): void
+}
+
 /**
- * `handle`, counting the D1 rows each request reads through `bindings`: every response says how many
- * (`ROWS_READ_HEADER`), and a request over its budget is reported, with each query's count. `ctx` is optional, so tests
- * can call it with a request and an env alone.
+ * A run of a handler: the env with its D1 bindings counted, and a context whose `waitUntil` work is tracked, so that
+ * `settled` resolves once that work has finished, including work it started in turn.
+ */
+function meter<E extends object, C>(env: E, ctx: C | undefined, bindings: readonly (keyof E & string)[]) {
+  const rows = new RowsRead()
+  const metered = { ...env }
+  for (const name of bindings) metered[name] = rows.wrap(env[name] as D1Like) as E[typeof name]
+  const pending: Promise<unknown>[] = []
+  const waits = (c: unknown): c is WaitUntil => typeof (c as WaitUntil | undefined)?.waitUntil === 'function'
+  const context = waits(ctx)
+    ? new Proxy(ctx, {
+      get(target, prop) {
+        if (prop === 'waitUntil') {
+          return (promise: Promise<unknown>) => {
+            pending.push(promise)
+            target.waitUntil(promise)
+          }
+        }
+        return own(target, prop)
+      },
+    })
+    : ctx
+  async function settled(): Promise<void> {
+    for (let done = 0; done < pending.length;) {
+      const batch = pending.slice(done)
+      done = pending.length
+      await Promise.allSettled(batch)
+    }
+  }
+  /** Run `check` now, or, if the handler deferred work with `waitUntil`, once that work has finished. */
+  function after(check: () => void): void {
+    if (pending.length && waits(ctx)) ctx.waitUntil(settled().then(check))
+    else check()
+  }
+  return { rows, metered, context: context as C, after }
+}
+
+/**
+ * `handle`, counting the D1 rows each request reads through `bindings`. Every response says how many it had read by
+ * the time it was sent (`ROWS_READ_HEADER`). A request over its budget is reported, with each query's count, once any
+ * work it deferred with `ctx.waitUntil` has finished too. `ctx` is optional, so tests can call it with a request and an
+ * env alone.
  */
 export function meterRowsRead<E extends object, C = unknown>(
   handle: (request: Request, env: E, ctx: C) => Promise<Response>,
-  { bindings, budget = DEFAULT_ROWS_BUDGET, over = warn }: MeterOptions<E>,
+  { bindings, budget = DEFAULT_ROWS_BUDGET, over = warn }: MeterOptions<E, URL>,
 ): (request: Request, env: E, ctx?: C) => Promise<Response> {
   return async (request, env, ctx) => {
-    const meter = new RowsRead()
-    const metered = { ...env }
-    for (const name of bindings) metered[name] = meter.wrap(env[name] as D1Like) as E[typeof name]
-    const response = withHeader(await handle(request, metered, ctx as C), ROWS_READ_HEADER, String(meter.total))
+    const { rows, metered, context, after } = meter(env, ctx, bindings)
+    const response = withHeader(await handle(request, metered, context), ROWS_READ_HEADER, String(rows.total))
     const url = new URL(request.url)
     const limit = typeof budget === 'number' ? budget : budget(url)
-    if (meter.total > limit) {
-      over({ path: url.pathname, search: url.search, rows_read: meter.total, budget: limit, queries: meter.queries })
-    }
+    after(() => {
+      if (rows.total > limit) over({ path: url.pathname, search: url.search, rows_read: rows.total, budget: limit, queries: rows.queries })
+    })
     return response
+  }
+}
+
+/**
+ * A `scheduled` handler, counting the D1 rows each run reads through `bindings`, including work it deferred with
+ * `ctx.waitUntil`. A run over its budget is reported, with each query's count. `budget` can depend on the cron, for a
+ * Worker with several.
+ */
+export function meterCronRowsRead<E extends object, S extends { cron: string }, C = unknown>(
+  handle: (controller: S, env: E, ctx: C) => Promise<void>,
+  { bindings, budget = DEFAULT_ROWS_BUDGET, over = warn }: MeterOptions<E, string>,
+): (controller: S, env: E, ctx?: C) => Promise<void> {
+  return async (controller, env, ctx) => {
+    const { rows, metered, context, after } = meter(env, ctx, bindings)
+    await handle(controller, metered, context)
+    const limit = typeof budget === 'number' ? budget : budget(controller.cron)
+    after(() => {
+      if (rows.total > limit) over({ cron: controller.cron, rows_read: rows.total, budget: limit, queries: rows.queries })
+    })
   }
 }
 
