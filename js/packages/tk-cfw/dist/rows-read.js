@@ -81,7 +81,8 @@ export function rowsRead(response) {
 export const DEFAULT_ROWS_BUDGET = 50_000;
 /**
  * `handle`, counting the D1 rows each request reads through `bindings`: every response says how many
- * (`ROWS_READ_HEADER`), and a request over its budget is reported, with each query's count.
+ * (`ROWS_READ_HEADER`), and a request over its budget is reported, with each query's count. `ctx` is optional, so tests
+ * can call it with a request and an env alone.
  */
 export function meterRowsRead(handle, { bindings, budget = DEFAULT_ROWS_BUDGET, over = warn }) {
     return async (request, env, ctx) => {

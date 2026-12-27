@@ -65,7 +65,8 @@ export interface MeterOptions<E> {
 export declare const DEFAULT_ROWS_BUDGET = 50000;
 /**
  * `handle`, counting the D1 rows each request reads through `bindings`: every response says how many
- * (`ROWS_READ_HEADER`), and a request over its budget is reported, with each query's count.
+ * (`ROWS_READ_HEADER`), and a request over its budget is reported, with each query's count. `ctx` is optional, so tests
+ * can call it with a request and an env alone.
  */
-export declare function meterRowsRead<E extends object, C = unknown>(handle: (request: Request, env: E, ctx: C) => Promise<Response>, { bindings, budget, over }: MeterOptions<E>): (request: Request, env: E, ctx: C) => Promise<Response>;
+export declare function meterRowsRead<E extends object, C = unknown>(handle: (request: Request, env: E, ctx: C) => Promise<Response>, { bindings, budget, over }: MeterOptions<E>): (request: Request, env: E, ctx?: C) => Promise<Response>;
 //# sourceMappingURL=rows-read.d.ts.map

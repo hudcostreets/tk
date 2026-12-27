@@ -133,17 +133,18 @@ export const DEFAULT_ROWS_BUDGET = 50_000
 
 /**
  * `handle`, counting the D1 rows each request reads through `bindings`: every response says how many
- * (`ROWS_READ_HEADER`), and a request over its budget is reported, with each query's count.
+ * (`ROWS_READ_HEADER`), and a request over its budget is reported, with each query's count. `ctx` is optional, so tests
+ * can call it with a request and an env alone.
  */
 export function meterRowsRead<E extends object, C = unknown>(
   handle: (request: Request, env: E, ctx: C) => Promise<Response>,
   { bindings, budget = DEFAULT_ROWS_BUDGET, over = warn }: MeterOptions<E>,
-): (request: Request, env: E, ctx: C) => Promise<Response> {
+): (request: Request, env: E, ctx?: C) => Promise<Response> {
   return async (request, env, ctx) => {
     const meter = new RowsRead()
     const metered = { ...env }
     for (const name of bindings) metered[name] = meter.wrap(env[name] as D1Like) as E[typeof name]
-    const response = withHeader(await handle(request, metered, ctx), ROWS_READ_HEADER, String(meter.total))
+    const response = withHeader(await handle(request, metered, ctx as C), ROWS_READ_HEADER, String(meter.total))
     const url = new URL(request.url)
     const limit = typeof budget === 'number' ? budget : budget(url)
     if (meter.total > limit) {
