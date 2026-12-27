@@ -90,7 +90,7 @@ const env = (): Env => ({ CRASHES_DB: fakeD1(TABLES).db, OTHER_DB: fakeD1(TABLES
 test('`meterRowsRead` says how many rows each request read, over every binding named', async () => {
   const reports: OverBudget[] = []
   const handle = meterRowsRead(handler('SELECT * FROM crashes WHERE cc = ?'), { bindings: ['CRASHES_DB', 'OTHER_DB'], over: r => reports.push(r) })
-  const res = await handle(new Request('https://api.test/crashes?cc=9'), env(), undefined)
+  const res = await handle(new Request('https://api.test/crashes?cc=9'), env())
   expect(rowsRead(res)).toBe(3)
   expect(await res.json()).toEqual([{ id: 1, cc: 9 }, { id: 2, cc: 9 }])
   expect(reports).toEqual([])
@@ -103,7 +103,7 @@ test('`meterRowsRead` reports a request over its route\'s budget, with each quer
     budget: url => (url.pathname === '/count' ? 25_000 : 100),
     over: r => reports.push(r),
   })
-  const res = await handle(new Request('https://api.test/count?before=2026-01-01'), env(), undefined)
+  const res = await handle(new Request('https://api.test/count?before=2026-01-01'), env())
   expect(rowsRead(res)).toBe(7_100_001)
   expect(reports).toEqual([{
     path: '/count',
@@ -119,7 +119,7 @@ test('`meterRowsRead` reports a request over its route\'s budget, with each quer
 
 test('`meterRowsRead` copies a response whose headers can\'t change', async () => {
   const handle = meterRowsRead(async () => Response.redirect('https://elsewhere.test/', 302), { bindings: [] })
-  const res = await handle(new Request('https://api.test/'), env(), undefined)
+  const res = await handle(new Request('https://api.test/'), env())
   expect({ status: res.status, location: res.headers.get('location'), rows: rowsRead(res) }).toEqual({ status: 302, location: 'https://elsewhere.test/', rows: 0 })
 })
 
