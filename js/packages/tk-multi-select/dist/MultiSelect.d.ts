@@ -27,6 +27,8 @@ export interface Group<T extends string> {
     values: readonly T[];
     /** A swatch, and the row's accent while the whole group is selected. */
     color?: string;
+    /** Shown by `Tip`, around the row's label: e.g. the group's members. */
+    tip?: ReactNode;
 }
 /** Groups listed above the items. */
 export interface GroupSection<T extends string> {
@@ -80,6 +82,8 @@ export interface MultiSelectProps<T extends string> {
     renderLink?: (item: Item<T>) => ReactNode;
     /** Renders items' `tip`s. */
     Tip?: ComponentType<TipProps>;
+    /** Called when the dropdown opens or closes: e.g. to load what its rows show on first open. */
+    onOpenChange?: (open: boolean) => void;
     /** Default `'bottom-start'`; the list flips when there's no room. */
     placement?: Placement;
     /** On the button, or on the inline list's `<fieldset>`. The dropdown's list is `.tk-ms-panel`, in a portal. */
@@ -90,5 +94,5 @@ export interface MultiSelectProps<T extends string> {
 }
 /** Checkboxes, for items and groups of them, each with an "only" button that selects just it: in a dropdown, or in
  *  place (`inline`). */
-export declare function MultiSelect<T extends string>({ items, selected: given, onChange, label, empty, defaults, groupSections, nestedGroups, summary, disabled, inline, legend, renderItem, searchable, header, footer, renderLink, Tip, placement, className, panelProps: { className: panelClass, style: panelStyle, ...panelRest }, }: MultiSelectProps<T>): import("react").JSX.Element;
+export declare function MultiSelect<T extends string>({ items, selected: given, onChange, label, empty, defaults, groupSections, nestedGroups, summary, disabled, inline, legend, renderItem, searchable, header, footer, renderLink, Tip, onOpenChange, placement, className, panelProps: { className: panelClass, style: panelStyle, ...panelRest }, }: MultiSelectProps<T>): import("react").JSX.Element;
 //# sourceMappingURL=MultiSelect.d.ts.map

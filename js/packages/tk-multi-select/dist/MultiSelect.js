@@ -32,7 +32,7 @@ function firstRow(event) {
 }
 /** Checkboxes, for items and groups of them, each with an "only" button that selects just it: in a dropdown, or in
  *  place (`inline`). */
-export function MultiSelect({ items, selected: given, onChange, label, empty = 'all', defaults, groupSections, nestedGroups, summary, disabled = false, inline = false, legend, renderItem, searchable = false, header, footer, renderLink = item => _jsx("a", { className: "tk-ms-link", href: item.href, "aria-label": `Open ${item.label ?? item.value}`, children: "\u2197" }), Tip, placement = 'bottom-start', className, panelProps: { className: panelClass, style: panelStyle, ...panelRest } = {}, }) {
+export function MultiSelect({ items, selected: given, onChange, label, empty = 'all', defaults, groupSections, nestedGroups, summary, disabled = false, inline = false, legend, renderItem, searchable = false, header, footer, renderLink = item => _jsx("a", { className: "tk-ms-link", href: item.href, "aria-label": `Open ${item.label ?? item.value}`, children: "\u2197" }), Tip, onOpenChange, placement = 'bottom-start', className, panelProps: { className: panelClass, style: panelStyle, ...panelRest } = {}, }) {
     const off = Boolean(disabled);
     const reason = typeof disabled === 'string' && disabled ? disabled : undefined;
     const reasonId = useId();
@@ -46,6 +46,7 @@ export function MultiSelect({ items, selected: given, onChange, label, empty = '
             setOpen(next);
             if (!next)
                 setQuery('');
+            onOpenChange?.(next);
         },
         placement,
         middleware: [
@@ -84,6 +85,7 @@ export function MultiSelect({ items, selected: given, onChange, label, empty = '
     const groupRow = (g) => row(`group:${g.label}`, g.label, g.values, {
         color: g.color,
         active: check(selected, g.values) === 'on',
+        tip: g.tip,
     });
     const itemRow = (item, nested = false) => {
         const name = item.label ?? item.value;
