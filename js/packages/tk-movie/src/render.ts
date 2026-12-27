@@ -1,0 +1,142 @@
+/**
+ * Rendering a page in movie mode to a video with Playwright and ffmpeg: open it at the video's size, then seek and
+ * screenshot each frame (`window.__movie`). For a developer's machine, and for the shared service's AWS Batch image.
+ */
+import { spawn } from 'node:child_process'
+import { once } from 'node:events'
+import { mkdir, writeFile } from 'node:fs/promises'
+import { dirname } from 'node:path'
+import { parseArgs } from 'node:util'
+import type { MoviePage } from './page.js'
+
+export interface RenderOptions {
+  url: string
+  /** An `.mp4`, or a directory for one PNG per frame (`0000.png`, …), to compare two builds byte for byte */
+  output: string
+  /** Video pixels */
+  width: number
+  height: number
+  /** Device pixels per CSS pixel: the page is laid out at `width / scale` by `height / scale` */
+  scale: number
+  /** The frames the page should have: it's an error if it says otherwise */
+  frames?: number | undefined
+  /** The machine's GL, rather than SwiftShader's (CPU, the same everywhere, and all a container without a GPU has) */
+  gpu: boolean
+  /** A browser channel, e.g. `chrome`, rather than Playwright's Chromium */
+  channel?: string | undefined
+  /** For the page to load, and for each seek. Default 2 minutes */
+  timeoutMs: number
+  /** Each frame done; by default, `frame i/n` on stderr, which the Batch runner reads for progress */
+  onFrame?: ((done: number, total: number) => void) | undefined
+}
+
+export interface RenderedMovie {
+  url: string
+  output: string
+  width: number
+  height: number
+  scale: number
+  frames: number
+  fps: number
+  seconds: number
+}
+
+const USAGE = 'Usage: tk-movie-render [-w WIDTH] [-h HEIGHT] [-s SCALE] [-f FRAMES] [-g] [-c CHANNEL] [-t TIMEOUT_MS] URL OUTPUT.mp4|FRAMES_DIR'
+
+const positive = (value: string, name: string, integer = true): number => {
+  const n = Number(value)
+  if (!(n > 0) || (integer && !Number.isInteger(n))) throw new Error(`${name} must be a positive ${integer ? 'integer' : 'number'}, not ${value}`)
+  return n
+}
+
+/** The page's layout size: whole CSS pixels, so that screenshots come out at exactly the video's size */
+export function viewport(width: number, height: number, scale: number): { width: number, height: number } {
+  const [w, h] = [width / scale, height / scale]
+  if (!Number.isInteger(w) || !Number.isInteger(h)) throw new Error(`${width}×${height} at scale ${scale} isn't whole CSS pixels (${w}×${h})`)
+  if (width % 2 || height % 2) throw new Error(`H.264 needs even dimensions, not ${width}×${height}`)
+  return { width: w, height: h }
+}
+
+export function parseRenderArgs(argv: string[]): RenderOptions {
+  const { values, positionals } = parseArgs({
+    args: argv,
+    allowPositionals: true,
+    options: {
+      width: { type: 'string', short: 'w', default: '1080' },
+      height: { type: 'string', short: 'h', default: '1080' },
+      scale: { type: 'string', short: 's', default: '1' },
+      frames: { type: 'string', short: 'f' },
+      gpu: { type: 'boolean', short: 'g', default: false },
+      channel: { type: 'string', short: 'c' },
+      timeout: { type: 'string', short: 't', default: '120000' },
+    },
+  })
+  const [url, output] = positionals
+  if (!url || !output || positionals.length > 2) throw new Error(USAGE)
+  if (!/^https?:\/\//.test(url)) throw new Error(`Use an http(s) URL, not ${url}`)
+  const options: RenderOptions = {
+    url,
+    output,
+    width: positive(values.width, 'Width'),
+    height: positive(values.height, 'Height'),
+    scale: positive(values.scale, 'Scale', false),
+    frames: values.frames === undefined ? undefined : positive(values.frames, 'Frames'),
+    gpu: values.gpu,
+    channel: values.channel,
+    timeoutMs: positive(values.timeout, 'Timeout'),
+  }
+  viewport(options.width, options.height, options.scale)
+  return options
+}
+
+/** WebGL on the CPU, where there may be no GPU (Fargate); newer Chrome needs the last flag to allow it */
+const SWIFTSHADER = ['--enable-webgl', '--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader']
+
+export async function renderMovie(o: RenderOptions): Promise<RenderedMovie> {
+  const { chromium } = await import('playwright-core')
+  const video = o.output.endsWith('.mp4')
+  const onFrame = o.onFrame ?? ((done, total) => console.error(`frame ${done}/${total}`))
+  const browser = await chromium.launch({ ...o.channel ? { channel: o.channel } : {}, args: o.gpu ? [] : SWIFTSHADER })
+  try {
+    const page = await browser.newPage({ viewport: viewport(o.width, o.height, o.scale), deviceScaleFactor: o.scale })
+    page.setDefaultTimeout(o.timeoutMs)
+    page.on('pageerror', e => console.error(`Page error: ${e.message}`))
+    await page.goto(o.url)
+    await page.waitForFunction(() => window.__movie, null, { timeout: o.timeoutMs })
+    const { frames, fps } = await page.evaluate(() => ({ frames: window.__movie!.frames, fps: window.__movie!.fps }))
+    if (!Number.isInteger(frames) || frames < 1 || !(fps > 0)) throw new Error(`The page's movie has ${frames} frames at ${fps} fps`)
+    if (o.frames !== undefined && frames !== o.frames) throw new Error(`The page's movie has ${frames} frames, not ${o.frames}`)
+
+    // One frame per call, once the page says it's drawn
+    async function* shots(type: 'jpeg' | 'png') {
+      for (let i = 0; i < frames; i++) {
+        await page.evaluate(i => (window.__movie as MoviePage).seek(i), i)
+        yield [i, await page.screenshot(type === 'png' ? { type } : { type, quality: 95 })] as const
+        onFrame(i + 1, frames)
+      }
+    }
+    if (video) {
+      await mkdir(dirname(o.output), { recursive: true })
+      const ffmpeg = spawn('ffmpeg', [
+        '-y', '-loglevel', 'error', '-f', 'image2pipe', '-framerate', `${fps}`, '-i', '-',
+        '-c:v', 'libx264', '-crf', '20', '-preset', 'slow', '-pix_fmt', 'yuv420p', '-movflags', '+faststart', o.output,
+      ], { stdio: ['pipe', 'inherit', 'inherit'] })
+      const done = once(ffmpeg, 'close')
+      const failed = once(ffmpeg, 'error').then(([e]) => { throw e })
+      for await (const [, jpeg] of shots('jpeg')) {
+        if (!ffmpeg.stdin.write(jpeg)) await Promise.race([once(ffmpeg.stdin, 'drain'), failed])
+      }
+      ffmpeg.stdin.end()
+      const [code] = await Promise.race([done, failed])
+      if (code) throw new Error(`ffmpeg exited with ${code}`)
+    } else {
+      await mkdir(o.output, { recursive: true })
+      for await (const [i, png] of shots('png')) await writeFile(`${o.output}/${String(i).padStart(4, '0')}.png`, png)
+    }
+    const movie: RenderedMovie = { url: o.url, output: o.output, width: o.width, height: o.height, scale: o.scale, frames, fps, seconds: frames / fps }
+    await writeFile(video ? `${o.output}.json` : `${o.output}/movie.json`, `${JSON.stringify(movie, null, 2)}\n`)
+    return movie
+  } finally {
+    await browser.close()
+  }
+}

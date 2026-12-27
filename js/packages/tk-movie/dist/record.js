@@ -1,12 +1,10 @@
 /**
- * Recording a replay to a video file in the browser: each frame is sought (`useMovieSeek`), drawn onto a canvas of the
- * video's size, and encoded with WebCodecs into an MP4 (or WebM, where the browser can't encode H.264). No server.
+ * Recording a video in the browser: each frame is sought, drawn onto a canvas of the video's size, and encoded with
+ * WebCodecs into an MP4 (or WebM, where the browser can't encode H.264). No server.
  *
- * A separate entry point (`tk-replay/record`), so that pages which don't record don't load mediabunny.
+ * A separate entry point (`tk-movie/record`), so that pages which don't record don't load mediabunny.
  */
 import { BufferTarget, CanvasSource, getFirstEncodableVideoCodec, Mp4OutputFormat, Output, Quality, WebMOutputFormat } from 'mediabunny';
-import { movieTimes } from './times.js';
-export { movieTimes };
 const { floor } = Math;
 /** WebCodecs is there, and can encode some codec this records in at this size */
 export async function canRecord(width, height) {
@@ -65,12 +63,22 @@ export async function recordMovie({ times, seek, draw, width: w, height: h, fps,
         frames: times.length,
     };
 }
-/** Draws each canvas over the whole frame, scaled to fit it exactly: e.g. a map's, then deck's over it */
-export function drawCanvases(ctx, canvases) {
-    const { width, height } = ctx.canvas;
-    for (const c of canvases)
-        if (c)
-            ctx.drawImage(c, 0, 0, width, height);
+/**
+ * Records a page in movie mode, frame by frame, through its `draw`: e.g. `iframe.contentWindow.__movie`, for a page
+ * loaded at the video's size (over `px`, its canvases' pixel ratio) and shown scaled down. Keep the iframe visible: a
+ * hidden one's animation frames may be throttled, and every seek stall.
+ */
+export function recordPage(page, options) {
+    const { draw } = page;
+    if (!draw)
+        throw new Error('This page can\'t be recorded in the browser: its movie mode has no `draw`');
+    return recordMovie({
+        ...options,
+        times: Array.from({ length: page.frames }, (_, i) => i),
+        seek: i => page.seek(i),
+        draw: ctx => draw(ctx),
+        fps: page.fps,
+    });
 }
 /** Offers a recorded movie as a download, named `name` plus its extension */
 export function saveMovie({ blob, extension }, name) {

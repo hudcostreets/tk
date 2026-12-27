@@ -1,16 +1,12 @@
 {
   "name": "tk-replay",
   "version": "0.0.0",
-  "description": "Vehicles moving along timed paths on a map: where each is at a moment, deck.gl layers for their trails and dots, a playback clock, a movie mode for frame-by-frame recording, and recording to a video in the browser.",
+  "description": "Vehicles moving along timed paths on a map: where each is at a moment, deck.gl layers for their trails and dots, a playback clock, and a movie mode for frame-by-frame recording (with tk-movie).",
   "type": "module",
   "exports": {
     ".": {
       "types": "./dist/index.d.ts",
       "import": "./dist/index.js"
-    },
-    "./record": {
-      "types": "./dist/record.d.ts",
-      "import": "./dist/record.js"
     }
   },
   "files": [
@@ -40,8 +36,5 @@
     "happy-dom": "^21.0.4",
     "react": "^19.3.1",
     "react-dom": "^19.3.1"
-  },
-  "dependencies": {
-    "mediabunny": "^1.66.8"
   }
 }
