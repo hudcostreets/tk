@@ -9,7 +9,8 @@ export interface ToggleOption<V extends string> {
   icon?: ReactNode | undefined
   /** The option's tip. Default: `label`, while the icon shows. */
   tip?: ReactNode | undefined
-  /** Shown, but can't be picked. Its `tip` can say why. */
+  /** Shown, but can't be picked. It still takes focus (`aria-disabled`, not `disabled`), so that keyboard users reach
+   *  its `tip`, which can say why. */
   disabled?: boolean | undefined
 }
 
@@ -65,8 +66,8 @@ export function Toggle<V extends string>({
                 name={group}
                 value={o.value}
                 checked={o.value === value}
-                disabled={o.disabled}
-                onChange={() => onChange(o.value)}
+                aria-disabled={o.disabled || undefined}
+                onChange={() => { if (!o.disabled) onChange(o.value) }}
               />
               {icon
                 ? <>

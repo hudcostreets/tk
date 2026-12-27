@@ -56,7 +56,7 @@ Tips are in a portal, so set these on `:root` or a theme selector. Defaults foll
 | `--tk-tip-pinned-border` | `currentColor` |
 | `--tk-tip-font-size`, `--tk-tip-padding`, `--tk-tip-radius`, `--tk-tip-shadow` | `0.8rem`, `0.35em 0.6em`, `4px`, a soft shadow |
 | `--tk-tip-max-width` | `24em`. The tip also stays inside the viewport, and its text wraps |
-| `--tk-tip-z` | `1100`, above `tk-multi-select`'s list (`1000`) |
+| `--tk-tip-z` | `10000`: above use-kbd's modals (`9999`), and so inside its shortcuts modal, as well as `tk-multi-select`'s list (`1000`) |
 | `--tk-tip-pin-hint`, `--tk-tip-unpin-hint` | `"click to pin"`, `"pinned · Esc or click elsewhere to close"`; `none` hides them |
 
 Classes, for anything else: `.tk-tip` (with `data-interactive`, `data-pinnable` and `data-pinned`), `.tk-tip-arrow`, `.tk-tip-ref` (with `data-pinnable`).

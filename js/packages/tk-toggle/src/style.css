@@ -24,7 +24,10 @@
 }
 .tk-tg-option {
   position: relative;
+  box-sizing: border-box;
   display: inline-flex;
+  /* Bootstrap's `label { margin-bottom: .5rem }` would reach it */
+  margin: 0;
   align-items: center;
   justify-content: center;
   gap: 0.3em;
@@ -33,11 +36,12 @@
   white-space: nowrap;
   cursor: pointer;
 }
-.tk-tg-option:has(:disabled) {
+.tk-tg-option:has(:disabled, [aria-disabled="true"]) {
   opacity: var(--tk-tg-disabled-opacity, 0.4);
   cursor: not-allowed;
 }
-/* Disabled controls get no pointer events in some browsers; this lets the option's tip still open */
+/* Disabled controls (here, in a disabled group) get no pointer events in some browsers; this lets the option's tip
+   still open */
 .tk-tg-option input:disabled {
   pointer-events: none;
 }
@@ -70,7 +74,7 @@
 .tk-tg:where([data-look="buttons"]) .tk-tg-option[data-icon] {
   padding: var(--tk-tg-icon-padding, 0.3em 0.45em);
 }
-.tk-tg:where([data-look="buttons"]) .tk-tg-option:hover:not(:has(:checked, :disabled)) {
+.tk-tg:where([data-look="buttons"]) .tk-tg-option:hover:not(:has(:checked, :disabled, [aria-disabled="true"])) {
   background: var(--tk-tg-hover-bg, color-mix(in srgb, currentColor 10%, transparent));
 }
 .tk-tg:where([data-look="buttons"]) .tk-tg-option:has(:checked) {

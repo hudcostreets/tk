@@ -10,7 +10,8 @@ export function Toggle({ options, value, onChange, legend, show = 'icons', Tip, 
                     const icon = show === 'icons' && !empty(o.icon);
                     const tip = o.tip ?? (icon ? o.label : undefined);
                     const tipped = !empty(tip);
-                    const label = (_jsxs("label", { className: "tk-tg-option", "data-icon": icon || undefined, title: tipped && !Tip && typeof tip === 'string' ? tip : undefined, children: [_jsx("input", { type: "radio", name: group, value: o.value, checked: o.value === value, disabled: o.disabled, onChange: () => onChange(o.value) }), icon
+                    const label = (_jsxs("label", { className: "tk-tg-option", "data-icon": icon || undefined, title: tipped && !Tip && typeof tip === 'string' ? tip : undefined, children: [_jsx("input", { type: "radio", name: group, value: o.value, checked: o.value === value, "aria-disabled": o.disabled || undefined, onChange: () => { if (!o.disabled)
+                                    onChange(o.value); } }), icon
                                 ? _jsxs(_Fragment, { children: [_jsx("span", { className: "tk-tg-icon", "aria-hidden": true, children: o.icon }), _jsx("span", { className: "tk-tg-sr", children: o.label })] })
                                 : o.label] }, o.value));
                     return tipped && Tip ? _jsx(Tip, { content: tip, children: label }, o.value) : label;

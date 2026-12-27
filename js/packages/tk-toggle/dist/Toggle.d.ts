@@ -8,7 +8,8 @@ export interface ToggleOption<V extends string> {
     icon?: ReactNode | undefined;
     /** The option's tip. Default: `label`, while the icon shows. */
     tip?: ReactNode | undefined;
-    /** Shown, but can't be picked. Its `tip` can say why. */
+    /** Shown, but can't be picked. It still takes focus (`aria-disabled`, not `disabled`), so that keyboard users reach
+     *  its `tip`, which can say why. */
     disabled?: boolean | undefined;
 }
 /** A tooltip component, such as `tk-tooltip`'s `Tooltip`. */
