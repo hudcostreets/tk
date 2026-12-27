@@ -1,4 +1,7 @@
-import { useId, type ComponentType, type FieldsetHTMLAttributes, type ReactElement, type ReactNode } from 'react'
+import {
+  forwardRef, useId, type ComponentType, type FieldsetHTMLAttributes, type InputHTMLAttributes, type LabelHTMLAttributes,
+  type ReactElement, type ReactNode,
+} from 'react'
 import type { Show } from './show.js'
 
 export interface ToggleOption<V extends string> {
@@ -53,6 +56,21 @@ export function Face({ icon, label }: { icon: ReactNode, label: ReactNode }) {
     </>
 }
 
+interface OptionProps extends LabelHTMLAttributes<HTMLLabelElement> {
+  input: InputHTMLAttributes<HTMLInputElement>
+}
+
+/** An option's `<label>`, with its radio first. A `Tip` adds its props here, as to any child it wraps; its
+ *  `aria-describedby` goes on the radio, which a screen reader announces, rather than on the label. */
+const Option = forwardRef<HTMLLabelElement, OptionProps>(function Option({ input, children, 'aria-describedby': describedBy, ...label }, ref) {
+  return (
+    <label ref={ref} {...label}>
+      <input {...input} aria-describedby={describedBy} />
+      {children}
+    </label>
+  )
+})
+
 /** A row of options, at most one on: a `<fieldset>` of native radios, so arrow keys, a single tab stop and "2 of 3,
  *  selected" in screen readers come from the browser. */
 export function Toggle<V extends string>({
@@ -69,23 +87,23 @@ export function Toggle<V extends string>({
           const tip = o.tip ?? (icon ? o.label : undefined)
           const tipped = !empty(tip)
           const label = (
-            <label
+            <Option
               key={o.value}
               className={o.className ? `tk-tg-option ${o.className}` : 'tk-tg-option'}
               data-value={o.value}
               data-icon={icon || undefined}
               title={tipped && !Tip && typeof tip === 'string' ? tip : undefined}
+              input={{
+                type: 'radio',
+                name: group,
+                value: o.value,
+                checked: o.value === value,
+                'aria-disabled': o.disabled || undefined,
+                onChange: () => { if (!o.disabled) onChange(o.value) },
+              }}
             >
-              <input
-                type="radio"
-                name={group}
-                value={o.value}
-                checked={o.value === value}
-                aria-disabled={o.disabled || undefined}
-                onChange={() => { if (!o.disabled) onChange(o.value) }}
-              />
               <Face icon={icon ? o.icon : undefined} label={o.label} />
-            </label>
+            </Option>
           )
           return tipped && Tip ? <Tip key={o.value} content={tip}>{label}</Tip> : label
         })}

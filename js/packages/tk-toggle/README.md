@@ -28,7 +28,7 @@ import 'tk-toggle/style.css'
 | `value`, `onChange` | The option that's on, and what picking another does. Picking the one that's on, or a disabled one, does nothing. `null`, or a value no option has, leaves none on: a range picked by hand, which no preset matches, say. Tab then stops on the first option, and a click or an arrow key picks one |
 | `legend` | The group's name, shown before the options, or above them (`--tk-tg-direction: column`). Without one, give the group an `aria-label` |
 | `show` | `'icons'` (the default) or `'text'`: usually the site's setting, below |
-| `Tip` | A tooltip component, `({ content, children }) => …`, such as `tk-tooltip`'s `Tooltip` or a site's wrapper of it. Without one, a tip that's a string becomes the option's `title` |
+| `Tip` | A tooltip component, `({ content, children }) => …`, such as `tk-tooltip`'s `Tooltip` or a site's wrapper of it. It wraps the option's `<label>`; the `aria-describedby` it adds goes on the radio, so a screen reader reads the tip with the option. Without one, a tip that's a string becomes the option's `title` |
 | `look` | `'buttons'` (the default): joined buttons. `'pills'`: separate buttons, with a gap between them, wrapping when the row is full. `'dots'`: the browser's own radio buttons |
 | `name` | The radios' `name`. Default: from React's `useId` |
 

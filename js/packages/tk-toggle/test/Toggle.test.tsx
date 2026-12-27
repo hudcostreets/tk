@@ -147,6 +147,29 @@ describe('Toggle', () => {
   })
 })
 
+describe('tips for screen readers', () => {
+  /** A tip that describes its child while it's open, as a tooltip does (tk-tooltip's, through Floating UI's `useRole`) */
+  const DescribeTip = ({ content, children }: TipProps) => {
+    const id = `tip-${(children.props as { 'data-value'?: string })['data-value']}`
+    return <>
+      {cloneElement(children as ReactElement<{ 'aria-describedby': string }>, { 'aria-describedby': id })}
+      <span id={id} role="tooltip">{content}</span>
+    </>
+  }
+
+  it("describe the option's radio, not its label, so a screen reader reads a tip (and a disabled option's reason)", () => {
+    render(<Toggle legend="Labels" options={OPTIONS} value="lines" onChange={() => {}} Tip={DescribeTip} />)
+    const described = [...document.querySelectorAll<HTMLLabelElement>('.tk-tg-option')].map(label => [
+      label.querySelector('input')!.getAttribute('aria-describedby'),
+      label.getAttribute('aria-describedby'),
+    ])
+    expect([described, screen.getByRole('radio', { name: 'Off' }).getAttribute('aria-describedby')]).toEqual([
+      [['tip-lines', null], ['tip-stack', null], ['tip-pct', null], ['tip-off', null]],
+      'tip-off',
+    ])
+  })
+})
+
 describe('ToggleButton', () => {
   /** The button: its name for screen readers, what it shows, whether it's pressed or disabled, and its tip. */
   function button(): string {
