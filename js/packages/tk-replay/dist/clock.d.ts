@@ -23,9 +23,13 @@ export interface ReplayClock {
     loop?: number | undefined;
     onEnd?: (() => void) | undefined;
 }
+/** The clock's time, read when it's needed rather than rendered: the latest step or seek, before React renders it */
+export interface ClockRef {
+    readonly current: number;
+}
 /**
- * A replay's clock: the time shown, advanced each animation frame while `playing` and `ready`, and a setter for seeking.
- * The step is `advance`'s.
+ * A replay's clock: the time shown, advanced each animation frame while `playing` and `ready`; a setter for seeking;
+ * and the time as a ref, for handlers that read it synchronously (step, scrub, a movie seek). The step is `advance`'s.
  */
-export declare function useReplayClock({ start, rate, playing, ready, next, loop, onEnd }: ReplayClock): [number, (t: number) => void];
+export declare function useReplayClock({ start, rate, playing, ready, next, loop, onEnd }: ReplayClock): [number, (t: number) => void, ClockRef];
 //# sourceMappingURL=clock.d.ts.map

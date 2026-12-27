@@ -11,8 +11,8 @@ export function advance(t, dtMs, rate, next = t => t) {
     return next(t + min(MAX_FRAME_MS, dtMs) / 1000 * rate);
 }
 /**
- * A replay's clock: the time shown, advanced each animation frame while `playing` and `ready`, and a setter for seeking.
- * The step is `advance`'s.
+ * A replay's clock: the time shown, advanced each animation frame while `playing` and `ready`; a setter for seeking;
+ * and the time as a ref, for handlers that read it synchronously (step, scrub, a movie seek). The step is `advance`'s.
  */
 export function useReplayClock({ start, rate, playing, ready = true, next, loop, onEnd }) {
     const [t, setShown] = useState(start);
@@ -49,6 +49,6 @@ export function useReplayClock({ start, rate, playing, ready = true, next, loop,
         });
         return () => cancelAnimationFrame(frame);
     }, [playing, waiting, rate, seek]);
-    return [t, seek];
+    return [t, seek, now];
 }
 //# sourceMappingURL=clock.js.map

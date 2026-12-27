@@ -31,6 +31,10 @@ export interface MovieSeek {
     /**
      * Call from deck's `onAfterRender`, with the moment the layers it drew show, or null for a frame without data (while
      * it loads, say). Keep that moment beside the layers you give the overlay, set when you set them.
+     *
+     * Report `t` only for the layers `t` ends with, once `ready(t)`. If it turns ready without new layers (they didn't
+     * depend on what was loading), deck has nothing new to draw, so `onAfterRender` doesn't come again: call
+     * `onFrame(t)` then yourself, from a layout effect, since what's on screen is already final.
      */
     onFrame: (t: number | null) => void;
 }

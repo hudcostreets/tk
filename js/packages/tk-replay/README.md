@@ -80,13 +80,14 @@ The dots' positions are copied into the layer, since the next `headsAt` rewrites
 
 ## `useReplayClock`
 
-`useReplayClock({ start, rate, playing, ready?, next?, loop?, onEnd? })` returns `[t, seek]`. While `playing` and `ready`, `t` advances each animation frame by `rate` seconds per second of watching.
+`useReplayClock({ start, rate, playing, ready?, next?, loop?, onEnd? })` returns `[t, seek, tRef]`. While `playing` and `ready`, `t` advances each animation frame by `rate` seconds per second of watching.
 
 - **`ready`**: false while the data for `t` loads; the clock waits. Pass a function of `t` when what's loaded depends on the time shown, as an hour's file does: it's asked at each frame, so it can read a query made from the `t` this hook returns. An inline function is fine: a new one each render doesn't restart the loop.
 - **`next(t)`**: the time to show for `t`. Return `t`, the start of the next stretch with data (to skip a gap), or null past the end.
 - **`loop`**: where to go on from, at the end. Without it the clock stops and calls `onEnd`.
+- **`tRef`**: the time as a ref, which a step or seek updates before React renders it. For handlers that read the time synchronously: step buttons, a scrubber, a movie seek.
 
-A frame counts at most 100 ms, so after a tab comes back from the background the clock steps on from where it was rather than leaping ahead. `advance(t, dtMs, rate, next)` is the step, for use without React.
+A frame counts at most 100 ms, so after a tab comes back from the background the clock steps on from where it was rather than leaping ahead. So when frames take longer than that, playback slows rather than catching up: in headless SwiftShader, ctbk's clock covered three quarters of the time it should have. Movie exports seek each frame, so they aren't affected. `advance(t, dtMs, rate, next)` is the step, for use without React.
 
 ## `useMovieSeek`
 
@@ -94,6 +95,8 @@ For exporting a video frame by frame: [tk-movie]'s render CLI, its hosted servic
 
 - **`seek(t)`** shows `t` and resolves once it's on screen. That's when its data is loaded (`ready(t)`), deck has drawn a frame of it, and the map's tiles are loaded and drawn (its `idle`). A stage that hangs rejects after `timeoutMs` (2 minutes by default), naming itself and the state it was waiting on. Seeks run one at a time.
 - **`onFrame(t)`**: call it from deck's `onAfterRender` with the moment the drawn layers show, or null for a frame without data. Keep that moment beside the layers you give the overlay, set when you set them.
+  - **Report `t` only for the layers `t` ends with**, once `ready(t)`. Reported for earlier layers, a seek could resolve before deck draws the final ones.
+  - **If `ready(t)` turns true without new layers** (they didn't depend on what was loading), deck has nothing new to draw, and `onAfterRender` doesn't come again. Call `onFrame(t)` yourself then, from a layout effect: what's on screen is already final. ctbk hit this with layers made while it waited on a movie's totals.
 
 `map` is optional: without one (deck alone, as in the demo), a seek resolves once deck has drawn.
 

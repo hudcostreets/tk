@@ -32,11 +32,16 @@ export interface ReplayClock {
   onEnd?: (() => void) | undefined
 }
 
+/** The clock's time, read when it's needed rather than rendered: the latest step or seek, before React renders it */
+export interface ClockRef {
+  readonly current: number
+}
+
 /**
- * A replay's clock: the time shown, advanced each animation frame while `playing` and `ready`, and a setter for seeking.
- * The step is `advance`'s.
+ * A replay's clock: the time shown, advanced each animation frame while `playing` and `ready`; a setter for seeking;
+ * and the time as a ref, for handlers that read it synchronously (step, scrub, a movie seek). The step is `advance`'s.
  */
-export function useReplayClock({ start, rate, playing, ready = true, next, loop, onEnd }: ReplayClock): [number, (t: number) => void] {
+export function useReplayClock({ start, rate, playing, ready = true, next, loop, onEnd }: ReplayClock): [number, (t: number) => void, ClockRef] {
   const [t, setShown] = useState(start)
   // The clock steps from here, not from state, which React may update after this frame
   const now = useRef(start)
@@ -70,5 +75,5 @@ export function useReplayClock({ start, rate, playing, ready = true, next, loop,
     })
     return () => cancelAnimationFrame(frame)
   }, [playing, waiting, rate, seek])
-  return [t, seek]
+  return [t, seek, now]
 }
