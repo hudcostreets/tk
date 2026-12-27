@@ -8,9 +8,7 @@ import {
   type CSSProperties, type HTMLAttributes, type MouseEvent, type ReactElement, type ReactNode, type Ref, type RefObject,
 } from 'react'
 
-// Bundlers replace `process.env.NODE_ENV`; where nothing does, `process` may not exist
-declare const process: { env: { NODE_ENV?: string } } | undefined
-const DEV = typeof process !== 'undefined' && process.env.NODE_ENV !== 'production'
+import { DEV } from './dev.js'
 
 /** Attributes for the tip's element, including `data-*` ones. */
 export type TipElementProps = HTMLAttributes<HTMLDivElement> & { [data: `data-${string}`]: string | number | boolean | undefined }

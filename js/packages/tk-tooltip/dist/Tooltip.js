@@ -1,7 +1,7 @@
 import { jsx as _jsx, jsxs as _jsxs, Fragment as _Fragment } from "react/jsx-runtime";
 import { FloatingArrow, FloatingPortal, NextFloatingDelayGroup, arrow as arrowTo, autoUpdate, flip, offset, safePolygon, shift, size, useDismiss, useFloating, useFocus, useHover, useInteractions, useMergeRefs, useNextDelayGroup, useRole, } from '@floating-ui/react';
 import { cloneElement, isValidElement, useCallback, useEffect, useLayoutEffect, useRef, useState, version, } from 'react';
-const DEV = typeof process !== 'undefined' && process.env.NODE_ENV !== 'production';
+import { DEV } from './dev.js';
 /** A point for `AnchorTooltip` to point at, e.g. the pointer, or a value in a chart. Without `within`, `x` and `y` are
  *  viewport pixels (`clientX`, `clientY`). With it, they're from `within`'s top left corner: in its own units for an SVG
  *  element (so a `viewBox` scales them), or pixels for any other. The point follows `within` as the page scrolls. */
