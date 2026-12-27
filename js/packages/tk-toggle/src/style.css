@@ -15,6 +15,9 @@
 /* Floated, a fieldset's legend lays out like any other child, here a flex item, instead of sitting on its border */
 .tk-tg-legend {
   float: left;
+  /* Bootstrap gives `legend` `width: 100%` and `margin-bottom: .5rem` */
+  width: auto;
+  margin: 0;
   padding: 0;
   font-size: var(--tk-tg-legend-font-size, 0.85em);
   color: var(--tk-tg-legend-fg, inherit);
