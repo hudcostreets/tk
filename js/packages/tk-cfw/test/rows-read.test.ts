@@ -195,3 +195,9 @@ test('without a context, `meterCronRowsRead` checks the budget as soon as the ru
   await scheduled({ cron: '* * * * *' }, env())
   expect(reports.map(r => r.rows_read)).toEqual([7_100_000])
 })
+
+test('a binding the env lacks is skipped', async () => {
+  const handle = meterRowsRead(async (_request: Request, env: { DB?: D1Like }) => new Response(env.DB ? 'db' : 'none'), { bindings: ['DB'] })
+  const res = await handle(new Request('https://api.test/'), {})
+  expect({ body: await res.text(), rows: rowsRead(res) }).toEqual({ body: 'none', rows: 0 })
+})
