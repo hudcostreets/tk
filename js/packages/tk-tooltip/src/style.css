@@ -8,7 +8,7 @@
   max-width: min(var(--tk-tip-max-width, 24em), var(--tk-tip-room-width, 100vw - 16px));
   padding: var(--tk-tip-padding, 0.35em 0.6em);
   font-size: var(--tk-tip-font-size, 0.8rem);
-  line-height: 1.4;
+  line-height: var(--tk-tip-line-height, 1.4);
   text-align: left;
   white-space: normal;
   overflow-wrap: break-word;

@@ -16,14 +16,16 @@ import 'tk-tooltip/style.css'
 | Prop | |
 |---|---|
 | `content` | What the tip says: any React content. Without it (`null`, `undefined`, `false`, `''`), `children` render alone |
-| `children` | What the tip is about. One element gets the tip's ref and handlers, keeping its own `onClick` and ref, so it has to pass the ref on to a DOM element. Anything else (text, several elements) is wrapped in a `<span class="tk-tip-ref">` |
+| `children` | What the tip is about. One element gets the tip's ref and handlers, keeping its own `onClick` and ref, so it has to pass the ref on to a DOM element; in development, a console warning names a component that doesn't. Anything else (text, several elements) is wrapped in a `<span class="tk-tip-ref">` |
 | `placement` | `'top'` by default, `'right'` with `cell` |
 | `delay` | Milliseconds of hover before it opens: `80`. Keyboard focus opens it at once; a click's focus doesn't, since a button keeps focus after it's clicked |
+| `closeDelay` | Milliseconds it stays after the pointer leaves: `0`. A little keeps a list of flush targets (user chips, say) from flickering as the pointer scans down it |
 | `interactive` | The pointer can move into the tip, to select or click what's in it |
 | `pinnable` | A click on the target pins the tip open, and makes it interactive. Another click, Escape or a click elsewhere lets go. The tip says so underneath (`--tk-tip-pin-hint`) |
 | `cell` | The enclosing `<td>` or `<th>` is the target, so a column of tips leaves no gaps between them, and the tip goes to the right, where it doesn't cover the next row. A wrapping `<span>` can then take focus |
 | `mouseOnly` | Open on a mouse's hover, not when a finger touches the target |
 | `arrow` | Draw an arrow to the target |
+| `maxWidth` | The widest this tip may be: pixels, or any CSS length. It sets `--tk-tip-max-width` on the tip |
 | `tipProps` | Attributes for the tip's element, which is in a portal under `<body>`: e.g. `{ 'data-keep-pin': '' }`, for an app's click-outside handler to recognize. `className` adds to `tk-tip` |
 
 A disabled `<button>` gets no pointer events in some browsers. To explain why one is disabled, wrap it, or use `aria-disabled` instead.
@@ -41,7 +43,17 @@ Around the page, or a row of buttons, or a table: once one tip is open, moving o
 | `@rdub/file-tree`'s `tooltipRenderer` | `{ content, children }` | `Tooltip` |
 | `tk-multi-select`'s `Tip` | `{ content, children }` | `Tooltip` |
 
-`AnchorTooltip` positions against the `anchor` of each render, not only the first: `SpeedDial` keeps one mounted as the pointer moves between its buttons. It's placed to the `'left'` by default, and takes `arrow` and `tipProps` too.
+`AnchorTooltip` positions against the `anchor` of each render, not only the first: `SpeedDial` keeps one mounted as the pointer moves between its buttons. It's placed to the `'left'` by default, and takes `arrow`, `maxWidth` and `tipProps` too.
+
+## `AnchorTooltip` elsewhere
+
+It's for any tip whose hover the page tracks itself: mount it while the tip should show.
+
+- **At a point**, e.g. in a chart: `anchor={pointAt(x, y, within)}`. Without `within`, `x` and `y` are viewport pixels (an event's `clientX`, `clientY`). With it, they're from `within`'s top left corner: in its own units when it's an SVG element (so its `viewBox` scales them), else in pixels. The point follows `within` as the page scrolls.
+  ```tsx
+  {hover && <AnchorTooltip anchor={pointAt(hover.x, hover.y, svgRef.current)} placement="top" title={`${hover.n} runs`} />}
+  ```
+- **One tip for a grid of cells**: move its `anchor` to the hovered cell. Floating UI then runs once, not once per cell. The page has to add what `Tooltip` would: Escape to close, and `aria-describedby` on the cell. For a tip per cell, with those, use `Tooltip`'s `cell` in a `TooltipGroup`.
 
 For an app's own settings in every slot, wrap each once, e.g. `const Tip = (props: TooltipProps) => <Tooltip arrow tipProps={KEEP_PIN} {...props} />`.
 
@@ -54,12 +66,16 @@ Tips are in a portal, so set these on `:root` or a theme selector. Defaults foll
 | `--tk-tip-bg`, `--tk-tip-fg` | `Canvas`, `CanvasText` |
 | `--tk-tip-border` | `currentColor` at 25%; the arrow's border too |
 | `--tk-tip-pinned-border` | `currentColor` |
-| `--tk-tip-font-size`, `--tk-tip-padding`, `--tk-tip-radius`, `--tk-tip-shadow` | `0.8rem`, `0.35em 0.6em`, `4px`, a soft shadow |
-| `--tk-tip-max-width` | `24em`. The tip also stays inside the viewport, and its text wraps |
+| `--tk-tip-font-size`, `--tk-tip-line-height`, `--tk-tip-padding`, `--tk-tip-radius`, `--tk-tip-shadow` | `0.8rem`, `1.4`, `0.35em 0.6em`, `4px`, a soft shadow |
+| `--tk-tip-max-width` | `24em`, or a tip's `maxWidth`. The tip also stays inside the viewport, and its text wraps |
 | `--tk-tip-z` | `10000`: above use-kbd's modals (`9999`), and so inside its shortcuts modal, as well as `tk-multi-select`'s list (`1000`) |
 | `--tk-tip-pin-hint`, `--tk-tip-unpin-hint` | `"click to pin"`, `"pinned · Esc or click elsewhere to close"`; `none` hides them |
 
 Classes, for anything else: `.tk-tip` (with `data-interactive`, `data-pinnable` and `data-pinned`), `.tk-tip-arrow`, `.tk-tip-ref` (with `data-pinnable`).
+
+## Size
+
+Floating UI is most of it: about 18 kB gzipped for everything `Tooltip` uses, or 12 kB for `AnchorTooltip`'s part alone. A site that imports only `AnchorTooltip` gets the smaller one, since bundlers drop what's unused. Once any page uses `Tooltip`, though, bundlers put all of Floating UI in a chunk shared with the page that uses `AnchorTooltip`, since it's one module. Putting `AnchorTooltip` in a module of its own would save under 1 kB of that (measured with Vite 8, 2026-12-27), so it isn't split.
 
 ## Where it came from
 

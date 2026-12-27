@@ -1,6 +1,32 @@
 import { jsx as _jsx, jsxs as _jsxs, Fragment as _Fragment } from "react/jsx-runtime";
 import { FloatingArrow, FloatingPortal, NextFloatingDelayGroup, arrow as arrowTo, autoUpdate, flip, offset, safePolygon, shift, size, useDismiss, useFloating, useFocus, useHover, useInteractions, useMergeRefs, useNextDelayGroup, useRole, } from '@floating-ui/react';
-import { cloneElement, isValidElement, useCallback, useLayoutEffect, useRef, useState, version, } from 'react';
+import { cloneElement, isValidElement, useCallback, useEffect, useLayoutEffect, useRef, useState, version, } from 'react';
+const DEV = typeof process !== 'undefined' && process.env.NODE_ENV !== 'production';
+/** A point for `AnchorTooltip` to point at, e.g. the pointer, or a value in a chart. Without `within`, `x` and `y` are
+ *  viewport pixels (`clientX`, `clientY`). With it, they're from `within`'s top left corner: in its own units for an SVG
+ *  element (so a `viewBox` scales them), or pixels for any other. The point follows `within` as the page scrolls. */
+export function pointAt(x, y, within) {
+    return {
+        ...within ? { contextElement: within } : {},
+        getBoundingClientRect() {
+            let left = x, top = y;
+            if (within) {
+                const svg = typeof SVGGraphicsElement !== 'undefined' && within instanceof SVGGraphicsElement;
+                const m = svg ? within.getScreenCTM() : null;
+                if (m) {
+                    left = m.a * x + m.c * y + m.e;
+                    top = m.b * x + m.d * y + m.f;
+                }
+                else {
+                    const box = within.getBoundingClientRect();
+                    left = box.left + x;
+                    top = box.top + y;
+                }
+            }
+            return { x: left, y: top, left, top, right: left, bottom: top, width: 0, height: 0 };
+        },
+    };
+}
 /** The delay before a tip opens, when none is given. */
 const DELAY = 80;
 function cls(...names) {
@@ -28,12 +54,13 @@ function middleware(arrowRef) {
     ];
 }
 /** The tip itself, in a portal so no ancestor's `overflow` clips it. */
-function Box({ setFloating, floatingStyles, context, arrowRef, arrow, props, tipProps = {}, children }) {
+function Box({ setFloating, floatingStyles, context, arrowRef, arrow, maxWidth, props, tipProps = {}, children }) {
     const { className, style, ...rest } = tipProps;
-    return (_jsx(FloatingPortal, { children: _jsxs("div", { ref: setFloating, ...rest, ...props, className: cls('tk-tip', className), style: { ...style, ...floatingStyles }, children: [children, arrow && _jsx(FloatingArrow, { ref: arrowRef, context: context, className: "tk-tip-arrow", strokeWidth: 1 })] }) }));
+    const width = maxWidth === undefined ? {} : { '--tk-tip-max-width': typeof maxWidth === 'number' ? `${maxWidth}px` : maxWidth };
+    return (_jsx(FloatingPortal, { children: _jsxs("div", { ref: setFloating, ...rest, ...props, className: cls('tk-tip', className), style: { ...style, ...width, ...floatingStyles }, children: [children, arrow && _jsx(FloatingArrow, { ref: arrowRef, context: context, className: "tk-tip-arrow", strokeWidth: 1 })] }) }));
 }
 /** A tip on hover or keyboard focus (not on a click's focus), closed by Escape. */
-export function Tooltip({ content, children, placement, delay = DELAY, interactive = false, pinnable = false, cell = false, mouseOnly = false, arrow = false, tipProps, }) {
+export function Tooltip({ content, children, placement, delay = DELAY, closeDelay = 0, interactive = false, pinnable = false, cell = false, mouseOnly = false, arrow = false, maxWidth, tipProps, }) {
     const [hovered, setHovered] = useState(false);
     const [pinned, setPinned] = useState(false);
     const open = hovered || pinned;
@@ -54,7 +81,7 @@ export function Tooltip({ content, children, placement, delay = DELAY, interacti
         useHover(context, {
             move: false,
             mouseOnly,
-            delay: hasProvider ? () => delayRef.current : { open: delay, close: 0 },
+            delay: hasProvider ? () => withClose(delayRef.current, closeDelay) : { open: delay, close: closeDelay },
             ...interactive ? { handleClose: safePolygon() } : {},
         }),
         // Not on a click's focus: a button keeps focus after it's clicked, which would hold its tip open
@@ -63,12 +90,16 @@ export function Tooltip({ content, children, placement, delay = DELAY, interacti
         useRole(context, { role: 'tooltip' }),
     ]);
     const child = isValidElement(children) ? children : null;
+    const target = useRef(null);
     // `cell`: position against, and listen for the pointer on, the enclosing cell
     const setTarget = useCallback((el) => {
+        target.current = el;
         setReference(cell && el ? el.closest('td, th') ?? el : el);
     }, [cell, setReference]);
     const ref = useMergeRefs([setTarget, child ? refOf(child) : undefined]);
-    if (content === undefined || content === null || content === false || content === '')
+    const none = content === undefined || content === null || content === false || content === '';
+    useDroppedRefWarning(none ? null : child, target);
+    if (none)
         return _jsx(_Fragment, { children: children });
     const own = child?.props.onClick;
     const onClick = pinnable
@@ -79,27 +110,53 @@ export function Tooltip({ content, children, placement, delay = DELAY, interacti
         : own;
     return (_jsxs(_Fragment, { children: [child
                 ? cloneElement(child, { ...getReferenceProps({ ...child.props, ...onClick ? { onClick } : {} }), ref })
-                : (_jsx("span", { className: "tk-tip-ref", ref: ref, ...cell || pinnable ? { tabIndex: 0 } : {}, ...pinnable ? { 'data-pinnable': '' } : {}, ...getReferenceProps(onClick ? { onClick } : {}), children: children })), open && (_jsx(Box, { setFloating: setFloating, floatingStyles: floatingStyles, context: context, arrowRef: arrowRef, arrow: arrow, props: {
+                : (_jsx("span", { className: "tk-tip-ref", ref: ref, ...cell || pinnable ? { tabIndex: 0 } : {}, ...pinnable ? { 'data-pinnable': '' } : {}, ...getReferenceProps(onClick ? { onClick } : {}), children: children })), open && (_jsx(Box, { setFloating: setFloating, floatingStyles: floatingStyles, context: context, arrowRef: arrowRef, arrow: arrow, maxWidth: maxWidth, props: {
                     ...getFloatingProps(),
                     ...interactive || pinned ? { 'data-interactive': '' } : {},
                     ...pinnable ? { 'data-pinnable': '' } : {},
                     ...pinned ? { 'data-pinned': '' } : {},
                 }, tipProps: tipProps, children: content }))] }));
 }
-/** A tip for an element whose hover something else tracks, and which mounts this while it's hovered: use-kbd's
- *  `SpeedDial` (its `TooltipRenderer`). The tip follows `anchor` from one render to the next, since `SpeedDial` keeps
- *  one mounted as the pointer moves between its buttons. */
-export function AnchorTooltip({ title, anchor, placement = 'left', arrow = false, tipProps }) {
+function withClose(delay, close) {
+    if (!close)
+        return delay;
+    return { open: typeof delay === 'number' ? delay : delay?.open ?? 0, close };
+}
+/** In development, say so when a child element never passes the tip's ref on to a DOM element, which leaves the tip
+ *  with nothing to open on: e.g. a component that takes only its own props. Once per tip. */
+function useDroppedRefWarning(child, target) {
+    const warned = useRef(false);
+    useEffect(() => {
+        if (!DEV || !child || target.current || warned.current)
+            return;
+        warned.current = true;
+        const type = child.type;
+        const name = typeof type === 'string' ? type : type.displayName ?? type.name ?? 'component';
+        console.warn(`tk-tooltip: <${name}> didn't pass the tip's ref on to a DOM element, so its tip can't open. `
+            + 'Pass the ref and props it gets on to a DOM element (React 19: `ref` is a prop), or wrap it in a <span>.');
+    });
+}
+/** A tip for something whose hover the page tracks itself, mounted while it should show:
+ *  - use-kbd's `SpeedDial` (its `TooltipRenderer`), which keeps one mounted as the pointer moves between its buttons,
+ *    so the tip follows `anchor` from one render to the next;
+ *  - a point in a chart, or the pointer (`pointAt`);
+ *  - one tip for a grid of cells, moved to the hovered one. Escape and `aria-describedby` are then the page's to add. */
+export function AnchorTooltip({ title, anchor, placement = 'left', arrow = false, maxWidth, tipProps }) {
     const arrowRef = useRef(null);
-    const { refs: { setReference, setFloating }, floatingStyles, context } = useFloating({
+    const { refs: { setReference, setPositionReference, setFloating }, floatingStyles, context } = useFloating({
         open: true,
         placement,
         middleware: middleware(arrow ? arrowRef : null),
         whileElementsMounted: autoUpdate,
     });
     // Not `useFloating`'s `elements.reference` option, which keeps the first element it's given
-    useLayoutEffect(() => { setReference(anchor); }, [setReference, anchor]);
-    return (_jsx(Box, { setFloating: setFloating, floatingStyles: floatingStyles, context: context, arrowRef: arrowRef, arrow: arrow, props: { role: 'tooltip' }, tipProps: tipProps, children: title }));
+    useLayoutEffect(() => {
+        if (anchor instanceof Element)
+            setReference(anchor);
+        else
+            setPositionReference(anchor);
+    }, [setReference, setPositionReference, anchor]);
+    return (_jsx(Box, { setFloating: setFloating, floatingStyles: floatingStyles, context: context, arrowRef: arrowRef, arrow: arrow, maxWidth: maxWidth, props: { role: 'tooltip' }, tipProps: tipProps, children: title }));
 }
 /** `Tooltip` taking `title` for `content`: use-kbd's `TooltipComponent` (in `ShortcutsModal`), and MUI's shape. */
 export function TitleTooltip({ title, ...props }) {

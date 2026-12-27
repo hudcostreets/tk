@@ -1,6 +1,6 @@
 # `tk-toggle`
 
-A React row of options, exactly one on: a `<fieldset>` of native radios, each laid invisibly over its label. Arrow keys, a single tab stop, and "2 of 3, selected" in screen readers come from the browser. Options show an icon or text, by a site-wide setting, and each can have a tip.
+A React row of options, at most one on: a `<fieldset>` of native radios, each laid invisibly over its label. Arrow keys, a single tab stop, and "2 of 3, selected" in screen readers come from the browser. Options show an icon or text, by a site-wide setting, and each can have a tip. `ToggleButton` is one on/off button in the same look.
 
 ```tsx
 import { Toggle } from 'tk-toggle'
@@ -24,12 +24,12 @@ import 'tk-toggle/style.css'
 
 | Prop | |
 |---|---|
-| `options` | `{ value, label, icon?, tip?, disabled? }`, below |
-| `value`, `onChange` | The option that's on, and what picking another does. Picking the one that's on, or a disabled one, does nothing |
+| `options` | `{ value, label, icon?, tip?, disabled?, className? }`, below |
+| `value`, `onChange` | The option that's on, and what picking another does. Picking the one that's on, or a disabled one, does nothing. `null`, or a value no option has, leaves none on: a range picked by hand, which no preset matches, say. Tab then stops on the first option, and a click or an arrow key picks one |
 | `legend` | The group's name, shown before the options, or above them (`--tk-tg-direction: column`). Without one, give the group an `aria-label` |
 | `show` | `'icons'` (the default) or `'text'`: usually the site's setting, below |
 | `Tip` | A tooltip component, `({ content, children }) => …`, such as `tk-tooltip`'s `Tooltip` or a site's wrapper of it. Without one, a tip that's a string becomes the option's `title` |
-| `look` | `'buttons'` (the default): joined buttons. `'dots'`: the browser's own radio buttons, in a row |
+| `look` | `'buttons'` (the default): joined buttons. `'pills'`: separate buttons, with a gap between them, wrapping when the row is full. `'dots'`: the browser's own radio buttons |
 | `name` | The radios' `name`. Default: from React's `useId` |
 
 Anything else, such as `className`, `aria-label`, `disabled` (the whole group) or `data-*`, goes on the `<fieldset>`.
@@ -37,10 +37,27 @@ Anything else, such as `className`, `aria-label`, `disabled` (the whole group) o
 | Option field | |
 |---|---|
 | `value` | A string |
-| `label` | The option's name. Shown as text; while the icon shows, it names the option for screen readers and is its tip |
+| `label` | The option's name: any React content. Shown as text; while the icon shows, it names the option for screen readers and is its tip. For a second line, such as a period's hours, put it in the label and style it, e.g. `label: <span className="period">Peak <small>6–10 am</small></span>` with `.period small { display: block }` |
 | `icon` | Shown instead of `label` while `show` is `'icons'`. Options without one always show their label |
 | `tip` | The option's tip, instead of `label`. Shown whichever `show` is |
 | `disabled` | Shown, but can't be picked. Its `tip` can say why, and still opens on hover, and on keyboard focus: the radio is `aria-disabled`, not `disabled`, so arrow keys still reach it, and screen readers say it's unavailable. Better than leaving an option out: a toggle that keeps its options keeps its width, so the buttons don't move under the pointer |
+| `className` | A class for the option's `<label>`, which also has `data-value` |
+
+## `ToggleButton`
+
+One on/off button, `<button aria-pressed>`, drawn like one of the joined buttons: a "Notes" or "Annotations" switch, or ▶.
+
+```tsx
+<ToggleButton label="Play" icon={<PlayIcon />} pressed={playing} onChange={setPlaying} Tip={Tooltip} />
+```
+
+| Prop | |
+|---|---|
+| `pressed`, `onChange` | On or off, and what a click does: `onChange(!pressed)` |
+| `label`, `icon`, `tip`, `show`, `Tip` | As for an option: the icon shows while `show` is `'icons'` (the default), `label` names it, and `tip` (or `label`, while the icon shows) is its tip |
+| `disabled` | Shown, but can't be pressed. Like a disabled option, it's `aria-disabled`, so it still takes focus and its tip can say why |
+
+Anything else goes on the `<button>`. Its own `onClick` runs first, and `event.preventDefault()` there cancels the change.
 
 ## Icons or text, site-wide
 
@@ -80,16 +97,21 @@ Set these on the toggle, an ancestor, or `:root`. Defaults follow the text color
 | `--tk-tg-on-bg`, `--tk-tg-on-fg` | `#4a6fa5`, `#fff`: the option that's on (the dot's color, with `look="dots"`) |
 | `--tk-tg-bg`, `--tk-tg-fg` | `transparent`, `inherit` |
 | `--tk-tg-hover-bg` | `currentColor` at 10% |
-| `--tk-tg-border` | `currentColor` at 40%, around the row and between options |
+| `--tk-tg-border` | `currentColor` at 40%, around the row and between options, or around each pill |
 | `--tk-tg-focus` | `currentColor`: the outline of a focused option |
 | `--tk-tg-font-size`, `--tk-tg-radius` | `0.875rem`, `4px` |
+| `--tk-tg-pill-radius`, `--tk-tg-pills-gap` | `--tk-tg-radius`, `0.3em`: each pill's corners, and the gap between pills |
+| `--tk-tg-white-space` | `nowrap`. `normal` lets a long label wrap in a narrow row, instead of being cut off |
 | `--tk-tg-padding`, `--tk-tg-icon-padding` | `0.3em 0.6em` for text, `0.3em 0.45em` for icons |
 | `--tk-tg-disabled-opacity` | `0.4` |
 | `--tk-tg-direction`, `--tk-tg-align`, `--tk-tg-gap` | `row`, `center`, `0.4em`: the legend and the options. `column` puts the legend above |
+| `--tk-tg-options-direction` | `row`. `column` stacks the options, in any look; joined buttons then have dividers between rows |
 | `--tk-tg-legend-font-size`, `--tk-tg-legend-fg` | `0.85em`, `inherit` |
 | `--tk-tg-dots-gap` | `0.8em`, between options with `look="dots"` |
 
-Classes, for anything else: `.tk-tg` (with `data-look`), `.tk-tg-legend`, `.tk-tg-options`, `.tk-tg-option` (with `data-icon` while it shows its icon), `.tk-tg-icon`. To share the row's width equally, as njt's do: `.tk-tg-option { flex: 1 1 0 }`.
+Classes, for anything else: `.tk-tg` (with `data-look`), `.tk-tg-legend`, `.tk-tg-options`, `.tk-tg-option` (with `data-value`, and `data-icon` while it shows its icon), `.tk-tg-icon`, `.tk-tg-button` (with `aria-pressed`). To share the row's width equally, as njt's do: `.tk-tg-option { flex: 1 1 0 }`.
+
+The joined buttons' dividers are a 1px shadow on each option's leading edges, which the row clips at its border. They don't depend on the options being siblings, so a `Tip` may wrap each option in an element of its own.
 
 ## Where it came from
 
