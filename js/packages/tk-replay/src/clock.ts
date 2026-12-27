@@ -20,8 +20,11 @@ export interface ReplayClock {
   /** Seconds of replay per second of watching */
   rate: number
   playing: boolean
-  /** False while the data for the current moment loads: the clock waits */
-  ready?: boolean | undefined
+  /**
+   * False while the data for the current moment loads: the clock waits. A function is asked at each frame, for data that
+   * depends on the time shown (an hour's file, say), which isn't known until this hook returns it
+   */
+  ready?: boolean | ((t: number) => boolean) | undefined
   /** The time to show for `t`: `t` itself, the start of the next stretch with data, or null past the end. Default: `t` */
   next?: ((t: number) => number | null) | undefined
   /** At the end: where to go on from, to loop. Without it the clock stops there and calls `onEnd` */
@@ -41,15 +44,19 @@ export function useReplayClock({ start, rate, playing, ready = true, next, loop,
     now.current = t
     setShown(t)
   }, [])
-  const latest = useRef({ next, loop, onEnd })
-  useEffect(() => { latest.current = { next, loop, onEnd } })
+  const latest = useRef({ next, loop, onEnd, ready })
+  useEffect(() => { latest.current = { next, loop, onEnd, ready } })
   useEffect(() => {
     if (!playing || !ready) return
     let last = performance.now()
     let frame = requestAnimationFrame(function tick(at) {
       const dt = at - last
       last = at
-      const { next, loop, onEnd } = latest.current
+      const { next, loop, onEnd, ready } = latest.current
+      if (typeof ready === 'function' && !ready(now.current)) {
+        frame = requestAnimationFrame(tick)
+        return
+      }
       const to = advance(now.current, dt, rate, next) ?? loop
       if (to === undefined) {
         onEnd?.()

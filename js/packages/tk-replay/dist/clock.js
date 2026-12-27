@@ -22,8 +22,8 @@ export function useReplayClock({ start, rate, playing, ready = true, next, loop,
         now.current = t;
         setShown(t);
     }, []);
-    const latest = useRef({ next, loop, onEnd });
-    useEffect(() => { latest.current = { next, loop, onEnd }; });
+    const latest = useRef({ next, loop, onEnd, ready });
+    useEffect(() => { latest.current = { next, loop, onEnd, ready }; });
     useEffect(() => {
         if (!playing || !ready)
             return;
@@ -31,7 +31,11 @@ export function useReplayClock({ start, rate, playing, ready = true, next, loop,
         let frame = requestAnimationFrame(function tick(at) {
             const dt = at - last;
             last = at;
-            const { next, loop, onEnd } = latest.current;
+            const { next, loop, onEnd, ready } = latest.current;
+            if (typeof ready === 'function' && !ready(now.current)) {
+                frame = requestAnimationFrame(tick);
+                return;
+            }
             const to = advance(now.current, dt, rate, next) ?? loop;
             if (to === undefined) {
                 onEnd?.();
