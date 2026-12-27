@@ -163,17 +163,22 @@ test('`meterRowsRead` counts work deferred with `waitUntil` toward the budget, n
   }])
 })
 
-test('`meterCronRowsRead` reports a run over its cron\'s budget, deferred work included', async () => {
+test('`meterCronRowsRead` reports a run over its budget, by its time, deferred work included', async () => {
   const reports: OverBudget[] = []
-  const scheduled = meterCronRowsRead(async (_controller: { cron: string }, env: Env, ctx: { waitUntil(p: Promise<unknown>): void }) => {
+  const scheduled = meterCronRowsRead(async (_controller: { cron: string; scheduledTime: number }, env: Env, ctx: { waitUntil(p: Promise<unknown>): void }) => {
     await env.CRASHES_DB.prepare('SELECT * FROM crashes WHERE cc = ?').bind(9).all()
     ctx.waitUntil(env.OTHER_DB.prepare('UPDATE runs SET done = 1').run())
-  }, { bindings: ['CRASHES_DB', 'OTHER_DB'], budget: cron => (cron === '0 * * * *' ? 1_000 : 2), over: r => reports.push(r) })
+  }, {
+    bindings: ['CRASHES_DB', 'OTHER_DB'],
+    // A minutely cron that does more on the hour
+    budget: ({ scheduledTime }) => (new Date(scheduledTime).getUTCMinutes() === 0 ? 1_000 : 2),
+    over: r => reports.push(r),
+  })
   const hourly = fakeCtx()
-  await scheduled({ cron: '0 * * * *' }, env(), hourly.ctx)
+  await scheduled({ cron: '* * * * *', scheduledTime: Date.UTC(2026, 11, 27, 16, 0) }, env(), hourly.ctx)
   await hourly.drain()
   const minutely = fakeCtx()
-  await scheduled({ cron: '* * * * *' }, env(), minutely.ctx)
+  await scheduled({ cron: '* * * * *', scheduledTime: Date.UTC(2026, 11, 27, 16, 23) }, env(), minutely.ctx)
   expect(reports).toEqual([])
   await minutely.drain()
   expect(reports).toEqual([{
