@@ -81,11 +81,15 @@ A peer's own data is named by its host in the Where column, e.g. "pa.hccs.dev", 
 One mode's rows, with columns Data, Covers, From and Where. The page renders the sections and their headings, so it keeps its own section ids.
 
 - **Links** to other origins open in a new tab.
-- **A site's own rows** have their dataset's `id` as their element `id`, so a peer's link lands on them, highlighted by `:target`. A single-page app may need to scroll to the hash itself, once the table has rendered. Keep dataset ids distinct from the page's other element ids.
+- **A site's own rows** have their dataset's `id` as their element `id`, so a peer's link lands on them, highlighted by `:target`. In a single-page app, call [`useLinkedRow`](#uselinkedrow) on the page so a link lands there. Keep dataset ids distinct from the page's other element ids.
 - **Cards:** in less than 640 px of width (a container query, so a narrow column counts too), each row is a card: what it is, in bold, then the other three cells.
 - **Rows** have `data-site` and `data-holder`, and a peer's rows have the class `tk-cat-peer`, for a site's own styles (njt dims its "not extracted yet" rows with `tr[data-holder=drive]`).
 
 `PeerFailed` is the line for a peer whose catalog didn't load: "The list from pa.hccs.dev didn't load: see its data page."
+
+### `useLinkedRow`
+
+A single-page app renders its rows after the browser has looked for the URL's `#id`, so a peer's link to a row opens at the top of the page. Scrolling to the row from a script doesn't highlight it either: only navigating sets `:target`. `useLinkedRow()` takes the hash off the URL once the row exists and navigates to it, so the browser scrolls there and highlights it. Call it in the page that renders the tables; pass `false` until they're rendered, if the page fetches first (`useLinkedRow(!isLoading)`). From njt's Data page.
 
 ### Styling
 

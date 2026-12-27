@@ -77,7 +77,8 @@
     display: inline;
     margin-right: 0.75rem;
   }
-  .tk-cat-where {
+  /* Outranks `.tk-cat-table td` above */
+  .tk-cat-table td.tk-cat-where {
     display: flex;
     flex-wrap: wrap;
     gap: 0.1rem 0;
