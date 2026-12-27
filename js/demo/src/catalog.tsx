@@ -1,4 +1,4 @@
-import { CatalogTable, mergeCatalogs, parseCatalog, PeerFailed, type Catalog } from 'tk-catalog'
+import { CatalogTable, mergeCatalogs, parseCatalog, PeerFailed, useLinkedRow, type Catalog } from 'tk-catalog'
 import 'tk-catalog/style.css'
 
 /** This site's catalog, as its own module would write it */
@@ -70,10 +70,12 @@ const PEER = parseCatalog({
 const GROUPS = mergeCatalogs(OWN, [PEER], { here: { name: 'This site', url: '#files' } })
 
 export function Catalogs() {
+  useLinkedRow()
   return <>
     <p>
       njt's own rows, then a peer's (pa.hccs.dev), merged by mode. A peer's own data is named by its host. Narrower than
-      640 px, each row is a card. A peer whose catalog didn't load:
+      640 px, each row is a card. A link to a row, like <a href="#bus-routes-monthly">this one</a>, highlights it,
+      also on loading the page with it. A peer whose catalog didn't load:
     </p>
     <PeerFailed peer={{ catalog: 'https://bt.hccs.dev/catalog.json', data: 'https://bt.hccs.dev/data' }} />
     {GROUPS.map(({ mode, rows }) => (
