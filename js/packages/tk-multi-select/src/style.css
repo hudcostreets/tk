@@ -5,18 +5,19 @@
   display: inline-flex;
   align-items: center;
   gap: 0.3em;
-  padding: 0.3em 0.6em;
+  padding: var(--tk-ms-button-padding, 0.3em 0.6em);
   font: inherit;
   font-size: var(--tk-ms-font-size, 0.875rem);
-  color: var(--tk-ms-fg, inherit);
-  background: var(--tk-ms-button-bg, transparent);
+  color: var(--tk-ms-button-fg, var(--tk-ms-fg, inherit));
+  /* `background-color`, not `background`, so that a site's own background image (a chevron) stays */
+  background-color: var(--tk-ms-button-bg, transparent);
   border: 1px solid var(--tk-ms-border, color-mix(in srgb, currentColor 40%, transparent));
   border-radius: var(--tk-ms-radius, 4px);
   white-space: nowrap;
   cursor: pointer;
 }
 .tk-ms-button:hover:not(:disabled) {
-  background: var(--tk-ms-hover, color-mix(in srgb, currentColor 10%, transparent));
+  background-color: var(--tk-ms-hover, color-mix(in srgb, currentColor 10%, transparent));
 }
 .tk-ms-button[data-filtered] {
   border-color: var(--tk-ms-filtered, currentColor);
@@ -60,6 +61,8 @@
 }
 .tk-ms-panel label {
   display: flex;
+  /* Bootstrap's `label { margin-bottom: .5rem }` would reach it */
+  margin: 0;
   flex: 1;
   align-items: center;
   gap: 0.35em;

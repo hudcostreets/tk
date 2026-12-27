@@ -2,7 +2,7 @@
    ancestors. Defaults follow `color-scheme`. */
 
 .tk-tip {
-  z-index: var(--tk-tip-z, 1100);
+  z-index: var(--tk-tip-z, 10000);
   box-sizing: border-box;
   /* `--tk-tip-room-width`: the space left in the viewport, set as the tip is placed */
   max-width: min(var(--tk-tip-max-width, 24em), var(--tk-tip-room-width, 100vw - 16px));

@@ -46,7 +46,9 @@ The list is in a portal, so set these on `:root` or a theme selector, not on an 
 
 | Variable | Default |
 |---|---|
-| `--tk-ms-bg`, `--tk-ms-fg` | `Canvas`, `CanvasText` |
+| `--tk-ms-button-bg`, `--tk-ms-button-fg` | The button: `transparent`, and `--tk-ms-fg` if set, else `inherit` |
+| `--tk-ms-button-padding` | `0.3em 0.6em` |
+| `--tk-ms-bg`, `--tk-ms-fg` | The list: `Canvas`, `CanvasText` |
 | `--tk-ms-border`, `--tk-ms-divider` | `currentColor` at 30%, 20% |
 | `--tk-ms-hover`, `--tk-ms-active` | `currentColor` at 10%, 6% |
 | `--tk-ms-muted` | `currentColor` at 60%: headings, "only" |

@@ -40,7 +40,7 @@ Anything else, such as `className`, `aria-label`, `disabled` (the whole group) o
 | `label` | The option's name. Shown as text; while the icon shows, it names the option for screen readers and is its tip |
 | `icon` | Shown instead of `label` while `show` is `'icons'`. Options without one always show their label |
 | `tip` | The option's tip, instead of `label`. Shown whichever `show` is |
-| `disabled` | Shown, but can't be picked. Its `tip` can say why, and still opens on hover. Better than leaving an option out: a toggle that keeps its options keeps its width, so the buttons don't move under the pointer |
+| `disabled` | Shown, but can't be picked. Its `tip` can say why, and still opens on hover, and on keyboard focus: the radio is `aria-disabled`, not `disabled`, so arrow keys still reach it, and screen readers say it's unavailable. Better than leaving an option out: a toggle that keeps its options keeps its width, so the buttons don't move under the pointer |
 
 ## Icons or text, site-wide
 

@@ -34,7 +34,7 @@ function shown(): string[] {
       `${name}:`,
       icon ? `icon ${icon.textContent}` : 'text',
       input.checked && 'on',
-      input.disabled && 'disabled',
+      input.getAttribute('aria-disabled') === 'true' && 'disabled',
       tip && `tip "${tip}"`,
     ].filter(Boolean).join(' ')
   })
@@ -79,6 +79,21 @@ describe('Toggle', () => {
     await user.click(screen.getByText('Stacked'))
     await user.click(screen.getByText('Lines'))
     expect(onChange.mock.calls).toEqual([['lines']])
+  })
+
+  it('lets arrow keys reach a disabled option, without picking it', async () => {
+    const user = userEvent.setup()
+    const onChange = vi.fn()
+    render(<Toggle legend="Mode" options={OPTIONS} value="pct" onChange={onChange} show="text" />)
+    await user.tab()
+    await user.keyboard('{ArrowRight}')
+    const focused = document.activeElement as HTMLInputElement
+    expect([focused.value, focused.disabled, onChange.mock.calls, shown()]).toEqual([
+      'off',
+      false,
+      [],
+      ['Lines: text', 'Stacked: text tip "Stacked bars"', '%: text on tip "Percent"', 'Off: text disabled tip "No labels: lines have none"'],
+    ])
   })
 
   it('is a group named by its legend or `aria-label`, its radios sharing a name of their own', () => {
