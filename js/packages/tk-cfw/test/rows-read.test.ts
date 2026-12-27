@@ -59,7 +59,7 @@ test('`batch` counts each statement, and gives D1 its own statements, not the wr
   const db = meter.wrap(raw)
   const stmts = [db.prepare('SELECT * FROM crashes WHERE cc = ?').bind(9), db.prepare('UPDATE runs SET done = 1')]
   const results = await db.batch(stmts)
-  expect(results.map(r => r.meta.rows_read)).toEqual([2, 1])
+  expect(results.map(r => r.meta?.rows_read)).toEqual([2, 1])
   expect(meter.queries).toEqual([
     { sql: 'SELECT * FROM crashes WHERE cc = ?', rows_read: 2 },
     { sql: 'UPDATE runs SET done = 1', rows_read: 1 },
@@ -204,10 +204,9 @@ test('a binding the env lacks is skipped', async () => {
 
 test('a result without `meta`, as from a test fake, counts as 0 rows', async () => {
   const meter = new RowsRead()
-  const db = meter.wrap({
-    prepare: () => ({ bind() { return this }, all: async () => ({ results: [{ id: 1 }] }), run: async () => ({ results: [] }), first: async () => null }),
-    batch: async () => [{ results: [] }],
-  })
+  const statement: D1Statement = { bind: () => statement, all: async () => ({ results: [{ id: 1 }] }), run: async () => ({ results: [] }), first: async () => null }
+  const fake: D1Like = { prepare: () => statement, batch: async () => [{ results: [] }] }
+  const db = meter.wrap(fake)
   expect(await db.prepare('SELECT id FROM t').first('id')).toBe(1)
   await db.batch([db.prepare('DELETE FROM t')])
   expect(meter.queries).toEqual([{ sql: 'SELECT id FROM t', rows_read: 0 }, { sql: 'DELETE FROM t', rows_read: 0 }])
