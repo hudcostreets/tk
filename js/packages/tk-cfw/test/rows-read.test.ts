@@ -201,3 +201,14 @@ test('a binding the env lacks is skipped', async () => {
   const res = await handle(new Request('https://api.test/'), {})
   expect({ body: await res.text(), rows: rowsRead(res) }).toEqual({ body: 'none', rows: 0 })
 })
+
+test('a result without `meta`, as from a test fake, counts as 0 rows', async () => {
+  const meter = new RowsRead()
+  const db = meter.wrap({
+    prepare: () => ({ bind() { return this }, all: async () => ({ results: [{ id: 1 }] }), run: async () => ({ results: [] }), first: async () => null }),
+    batch: async () => [{ results: [] }],
+  })
+  expect(await db.prepare('SELECT id FROM t').first('id')).toBe(1)
+  await db.batch([db.prepare('DELETE FROM t')])
+  expect(meter.queries).toEqual([{ sql: 'SELECT id FROM t', rows_read: 0 }, { sql: 'DELETE FROM t', rows_read: 0 }])
+})

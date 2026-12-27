@@ -4,10 +4,10 @@
  * refuse such a query, so count what each request reads instead, from each statement's `meta.rows_read`.
  */
 
-/** A statement's result, as far as counting goes. */
+/** A statement's result, as far as counting goes. D1 always returns `meta`; test fakes may not, and count as 0. */
 export interface D1Counted {
   results: unknown[]
-  meta: { rows_read: number }
+  meta?: { rows_read?: number }
 }
 
 /**
@@ -58,14 +58,14 @@ export class RowsRead {
           if (prop === 'all' || prop === 'run') {
             return async () => {
               const result = await stmt[prop]()
-              meter.add(sql, result.meta.rows_read)
+              meter.add(sql, result.meta?.rows_read ?? 0)
               return result
             }
           }
           if (prop === 'first') {
             return async (column?: string) => {
               const result = await stmt.all()
-              meter.add(sql, result.meta.rows_read)
+              meter.add(sql, result.meta?.rows_read ?? 0)
               const row = (result.results[0] ?? null) as Record<string, unknown> | null
               return column === undefined ? row : row?.[column] ?? null
             }
@@ -84,7 +84,7 @@ export class RowsRead {
             // D1's own `batch` gets its own statements back, not the proxies
             const known = stmts.map(s => statements.get(s) ?? { target: s, sql: '?' })
             const results = await target.batch(known.map(k => k.target))
-            results.forEach((result, i) => meter.add(known[i]?.sql ?? '?', result.meta.rows_read))
+            results.forEach((result, i) => meter.add(known[i]?.sql ?? '?', result.meta?.rows_read ?? 0))
             return results
           }
         }
