@@ -71,7 +71,10 @@ One HCCS movie service, in the ops repo (account-wide infra), rather than a copy
 
 ## Order
 
-1. tk: `tk-movie`, with the recorder moved out of tk-replay, the worker module, the render CLI, the demo's movie page, and tests. Tell njt the pin.
+1. tk: `tk-movie`, with the recorder moved out of tk-replay, the worker module, the render CLI, the demo's movie page, and tests. Tell njt the pin. **Done.**
+   - Checked: the CLI rendered the demo's movie page to a 3.000 s, 1280×720 H.264 MP4 (90 frames, 15 s, system Chrome through `-c chrome`, SwiftShader). Its PNG frames came out byte-identical across two runs, and a frame-count mismatch exits 1.
+   - In Chrome, `recordPage` recorded the same page from a visible iframe at `px=2`: 5 s at 1280×720, 150 frames in 3.6 s. `paintDom` drew the clock box and text.
+   - njt's `paintDom` came with it, at njt's suggestion.
 2. ops: the service spec, then (Ryan's OK on each apply) the Pulumi project.
 3. ctbk: move from its own stack to the shared one. Its `movieRequest` becomes the `validate`, and its local Vite export can use `tk-movie-render`.
 4. njt: the contract in movie mode, in-browser recording, then hosted export through the Worker routes and the shared service.

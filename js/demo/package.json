@@ -15,6 +15,7 @@
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "tk-catalog": "workspace:*",
+    "tk-movie": "workspace:*",
     "tk-multi-select": "workspace:*",
     "tk-replay": "workspace:*",
     "tk-toggle": "workspace:*",

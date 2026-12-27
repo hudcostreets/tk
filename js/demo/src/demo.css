@@ -141,3 +141,11 @@ p {
 .replay-record video {
   border-radius: 4px;
 }
+.movie-frame {
+  overflow: hidden;
+  border: 1px solid #8884;
+}
+.movie-frame iframe {
+  border: 0;
+  transform-origin: 0 0;
+}

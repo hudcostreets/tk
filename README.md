@@ -6,7 +6,7 @@ Small packages for things that kept getting copied between [Hudson County Comple
 
 Each project that uses it keeps its own repo, infrastructure and credentials. This repo only holds libraries, and consumers pin them by commit.
 
-**Status:** [`tk-cfw`], [`tk-multi-select`], [`tk-tooltip`], [`tk-toggle`], [`tk-catalog`], [`tk-og`] and [`tk-replay`] are built.
+**Status:** [`tk-cfw`], [`tk-multi-select`], [`tk-tooltip`], [`tk-toggle`], [`tk-catalog`], [`tk-og`], [`tk-replay`] and [`tk-movie`] are built.
 
 ## Packages
 
@@ -19,6 +19,7 @@ Each project that uses it keeps its own repo, infrastructure and credentials. Th
 | [`tk-catalog`] | One `/catalog.json` format for each site's list of its data, a validator for a peer's, and a React table showing a site's rows beside its peers', by mode |
 | [`tk-og`] | For link-preview cards drawn in a Worker: Inter's widths for fitting text, SVG pieces, axis ticks, rasterizing with resvg, and serving cards cached per version |
 | [`tk-replay`] | Vehicles moving along timed paths on a map: where each is at a moment, deck.gl layers for trails and dots, a playback clock, and a movie mode for recording |
+| [`tk-movie`] | Videos of a map page: one movie-mode contract (`window.__movie`), recorded in the visitor's browser, rendered with Playwright and ffmpeg, or queued to the shared hosted renderer from a site's Worker |
 
 [What's shared, what isn't, and why][plan]
 
@@ -57,6 +58,7 @@ cd demo && pnpm dev  # http://localhost:5445: each component, in each of its set
 [`tk-catalog`]: js/packages/tk-catalog
 [`tk-og`]: js/packages/tk-og
 [`tk-replay`]: js/packages/tk-replay
+[`tk-movie`]: js/packages/tk-movie
 [plan]: specs/initial.md
 [`dist`]: https://github.com/hudcostreets/tk/tree/dist
 [CI run]: https://github.com/hudcostreets/tk/actions/workflows/ci.yml

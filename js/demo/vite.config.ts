@@ -9,9 +9,14 @@ export default defineConfig({
   // The packages' source, so edits show without a build
   resolve: {
     alias: [
-      ...['tk-catalog', 'tk-multi-select', 'tk-replay', 'tk-toggle', 'tk-tooltip'].map(pkg => ({ find: new RegExp(`^${pkg}$`), replacement: src(pkg) })),
-      { find: /^tk-replay\/record$/, replacement: src('tk-replay').replace(/index\.ts$/, 'record.ts') },
+      ...['tk-catalog', 'tk-movie', 'tk-multi-select', 'tk-replay', 'tk-toggle', 'tk-tooltip'].map(pkg => ({ find: new RegExp(`^${pkg}$`), replacement: src(pkg) })),
+      ...['react', 'record'].map(entry => ({ find: new RegExp(`^tk-movie/${entry}$`), replacement: src('tk-movie').replace(/index\.ts$/, `${entry}.ts`) })),
     ],
+  },
+  build: {
+    rollupOptions: {
+      input: { main: fileURLToPath(new URL('index.html', import.meta.url)), movie: fileURLToPath(new URL('movie.html', import.meta.url)) },
+    },
   },
   server: {
     port: 5445,

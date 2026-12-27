@@ -2,74 +2,13 @@ import { Deck, type PickingInfo } from '@deck.gl/core'
 import { PathLayer } from '@deck.gl/layers'
 import { useEffect, useMemo, useRef, useState, type RefObject } from 'react'
 import { Toggle } from 'tk-toggle'
-import { headsAt, movieTimes, replayLayers, toPaths, useMovieSeek, useReplayClock, type Heads, type Vertex } from 'tk-replay'
-import type { Movie } from 'tk-replay/record'
-
-const { floor, max, min } = Math
-
-/** A grid of streets, about 120 m apart, around Jersey City */
-const [LON0, LAT0, STEP] = [-74.07, 40.72, 0.0015]
-/** Longitude's steps are longer, so the blocks are square */
-const LON_STEP = STEP / Math.cos(LAT0 * Math.PI / 180)
-const BLOCKS = 16
-const COLORS = [[217, 58, 48], [255, 153, 0], [77, 146, 251], [101, 193, 0], [154, 111, 209], [0, 166, 166]] as const
-const HOUR = 3600
-
-/** A seeded random number generator, so the vehicles go the same way each load */
-function random(seed: number) {
-  return () => {
-    seed = (seed * 1664525 + 1013904223) >>> 0
-    return seed / 2 ** 32
-  }
-}
-
-/**
- * Vehicles wandering the grid for an hour, a block every 20 to 40 seconds with a pause now and then. Some lose their
- * reports for a while (a gap between two paths of one vehicle), and some stop reporting early: what `hold` covers.
- */
-function vehicles(n: number) {
-  const rand = random(7)
-  const paths: Vertex[][] = []
-  const owners: number[] = []
-  for (let v = 0; v < n; v++) {
-    let [x, y] = [floor(rand() * BLOCKS), floor(rand() * BLOCKS)]
-    let t = rand() * 300
-    const end = HOUR - rand() * 600
-    let path: Vertex[] = []
-    while (t < end) {
-      path.push([t, LON0 + x * LON_STEP, LAT0 + y * STEP])
-      if (rand() < 0.1) {
-        t += 30 + rand() * 60
-        path.push([t, LON0 + x * LON_STEP, LAT0 + y * STEP])
-      }
-      if (rand() < 0.02 && path.length > 1) {
-        // Quiet for a minute or two, then reporting again on a new path
-        paths.push(path)
-        owners.push(v)
-        path = []
-        t += 60 + rand() * 60
-      }
-      const dir = floor(rand() * 4)
-      x = max(0, min(BLOCKS - 1, x + [1, -1, 0, 0][dir]!))
-      y = max(0, min(BLOCKS - 1, y + [0, 0, 1, -1][dir]!))
-      t += 20 + rand() * 20
-    }
-    if (path.length) {
-      paths.push(path)
-      owners.push(v)
-    }
-  }
-  return { paths: toPaths(0, paths, owners), owners }
-}
-
-const streets = Array.from({ length: BLOCKS }, (_, i) => [
-  [[LON0 + i * LON_STEP, LAT0], [LON0 + i * LON_STEP, LAT0 + (BLOCKS - 1) * STEP]],
-  [[LON0, LAT0 + i * STEP], [LON0 + (BLOCKS - 1) * LON_STEP, LAT0 + i * STEP]],
-]).flat()
+import { drawCanvases, movieTimes } from 'tk-movie'
+import type { Movie } from 'tk-movie/record'
+import { headsAt, replayLayers, useMovieSeek, useReplayClock, type Heads } from 'tk-replay'
+import { BLOCKS, clockText, COLORS, HOUR, LAT0, LON0, LON_STEP, STEP, streets, vehicles } from './grid.js'
 
 /** Seconds of video a recording lasts, at this many frames a second */
 const [MOVIE_S, FPS] = [10, 30]
-const clockText = (t: number) => `${floor(t / 60)}:${`${floor(t % 60)}`.padStart(2, '0')}`
 
 type Rate = '30' | '60' | '180'
 type Trail = '30' | '120' | '300'
@@ -154,7 +93,7 @@ export function Replay() {
       <p>
         {count} made-up vehicles wandering for an hour, drawn by <code>headsAt</code> and <code>replayLayers</code>, timed by{' '}
         <code>useReplayClock</code>. Some go quiet for a minute or two, or stop reporting before the hour ends: <code>hold</code> keeps them on the
-        map meanwhile. Click one to pick it out. <i>Record</i> makes a {MOVIE_S}-second video from here, in the browser (<code>tk-replay/record</code>).
+        map meanwhile. Click one to pick it out. <i>Record</i> makes a {MOVIE_S}-second video from here, in the browser (<code>tk-movie/record</code>).
       </p>
       <div className="row">
         <button type="button" onClick={() => setPlaying(!playing)}>{playing ? 'Pause' : 'Play'}</button>
@@ -170,6 +109,12 @@ export function Replay() {
       </div>
       <div ref={container} className="replay" />
       {recorder}
+      <p>
+        Or, as a site&rsquo;s Download button would: <a href={MOVIE_PAGE.replace(`&px=${SCALE}`, '')}>the same grid in movie mode</a>, a page with{' '}
+        <code>window.__movie</code> (<code>tk-movie</code>), recorded from an iframe with <code>recordPage</code>. <code>tk-movie-render</code> renders the same page
+        with Playwright and ffmpeg, as the hosted service does.
+      </p>
+      <MoviePageRecorder />
     </section>
   )
 }
@@ -200,7 +145,7 @@ function useRecorder({ t, rate, setPlaying, seek, canvas, count }: {
     const started = performance.now()
     try {
       // Loaded only when recording
-      const { recordMovie, drawCanvases } = await import('tk-replay/record')
+      const { recordMovie } = await import('tk-movie/record')
       const ink = getComputedStyle(el).color
       const bg = getComputedStyle(document.body).backgroundColor
       const scale = Math.min(1, 1280 / el.width)
@@ -243,15 +188,83 @@ function useRecorder({ t, rate, setPlaying, seek, canvas, count }: {
             <button type="button" onClick={() => abort.current?.abort()}>Cancel</button>
           </>
         : <button type="button" onClick={() => void record()}>Record {MOVIE_S} s</button>}
-      {result && 'error' in result && <span role="alert">Couldn&rsquo;t record: {result.error}</span>}
-      {result && 'url' in result && <>
-        <video src={result.url} controls muted width={320} />
-        <span>
-          {result.movie.width}×{result.movie.height}, {result.movie.frames} frames ({result.movie.codec}),{' '}
-          {(result.movie.blob.size / 1e6).toFixed(1)} MB, made in {(result.ms / 1000).toFixed(1)} s.{' '}
-          <a href={result.url} download={`replay${result.movie.extension}`}>Save</a>
-        </span>
-      </>}
+      <Recorded result={result} name="replay" />
+    </div>
+  )
+}
+
+type Result = { movie: Movie, url: string, ms: number } | { error: string } | null
+
+/** A recording's preview, size and save link, or why it failed */
+function Recorded({ result, name }: { result: Result, name: string }) {
+  if (!result) return null
+  if ('error' in result) return <span role="alert">Couldn&rsquo;t record: {result.error}</span>
+  const { movie, url, ms } = result
+  return <>
+    <video src={url} controls muted width={320} />
+    <span>
+      {movie.width}×{movie.height}, {movie.frames} frames ({movie.codec}), {(movie.blob.size / 1e6).toFixed(1)} MB, made in {(ms / 1000).toFixed(1)} s.{' '}
+      <a href={url} download={`${name}${movie.extension}`}>Save</a>
+    </span>
+  </>
+}
+
+/** The movie page (`movie.html`), at the video's size over `SCALE`, its canvases at `px=SCALE` */
+const [MOVIE_W, MOVIE_H, SCALE] = [1280, 720, 2]
+const MOVIE_PAGE = `/movie.html?clip=300-900&mlen=5&cfps=30&px=${SCALE}`
+/** The iframe is shown this wide while it records: kept visible, so its animation frames aren't throttled */
+const SHOWN_W = 320
+
+/**
+ * Recording a page in movie mode from an iframe, as a site's Download button would: its `window.__movie`, through
+ * `recordPage`, which seeks each frame and has the page paint it (`paintDom`: deck's canvas, the clock, the credit).
+ */
+export function MoviePageRecorder() {
+  const frame = useRef<HTMLIFrameElement>(null)
+  const [recording, setRecording] = useState(false)
+  const [progress, setProgress] = useState<[done: number, total: number] | null>(null)
+  const [result, setResult] = useState<Result>(null)
+  const abort = useRef<AbortController>(null)
+  useEffect(() => () => { if (result && 'url' in result) URL.revokeObjectURL(result.url) }, [result])
+
+  const record = async () => {
+    const controller = abort.current = new AbortController()
+    const started = performance.now()
+    try {
+      const win = frame.current!.contentWindow!
+      for (let i = 0; !win.__movie; i++) {
+        if (i > 300) throw new Error('The movie page didn\'t start movie mode')
+        controller.signal.throwIfAborted()
+        await new Promise(r => setTimeout(r, 100))
+      }
+      const { recordPage } = await import('tk-movie/record')
+      const movie = await recordPage(win.__movie, { width: MOVIE_W, height: MOVIE_H, onProgress: (done, total) => setProgress([done, total]), signal: controller.signal })
+      setResult({ movie, url: URL.createObjectURL(movie.blob), ms: performance.now() - started })
+    } catch (e) {
+      setResult(controller.signal.aborted ? null : { error: `${e instanceof Error ? e.message : e}` })
+    } finally {
+      setRecording(false)
+      setProgress(null)
+      abort.current = null
+    }
+  }
+
+  const k = SHOWN_W / (MOVIE_W / SCALE)
+  return (
+    <div className="row replay-record">
+      {recording
+        ? <>
+            <span>{progress ? `Recording the movie page: frame ${progress[0]} of ${progress[1]}` : 'Loading the movie page'}</span>
+            {progress && <progress value={progress[0]} max={progress[1]} />}
+            <button type="button" onClick={() => abort.current?.abort()}>Cancel</button>
+          </>
+        : <button type="button" onClick={() => { setResult(null); setRecording(true) }}>Record the movie page</button>}
+      {recording && (
+        <div className="movie-frame" style={{ width: SHOWN_W, height: MOVIE_H / SCALE * k }}>
+          <iframe ref={frame} src={MOVIE_PAGE} title="Movie page" width={MOVIE_W / SCALE} height={MOVIE_H / SCALE} style={{ transform: `scale(${k})` }} onLoad={() => void record()} />
+        </div>
+      )}
+      <Recorded result={result} name="movie-page" />
     </div>
   )
 }

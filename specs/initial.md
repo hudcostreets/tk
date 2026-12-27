@@ -188,8 +188,17 @@ Take one package through to a consumer pinning it before starting the next. Each
   - **The trails' binary data is made once** per `paths` and `pathColors` pair, rather than kept in each site's `useMemo`.
   - **The clock** (`advance` and `useReplayClock`) has njt's 100 ms clamp after a background tab, which ctbk lacked, and ctbk's looping; `next` covers njt's skipping of uncaptured time.
   - **Movie seek** has ctbk's stages, each with a timeout that says which hung and why, and njt's seeking by time rather than frame index. The site reports which moment each deck frame shows (`onFrame(t)`), rather than tk-replay guessing from render order, which differs between njt (layers set in an effect) and ctbk (set during render). The site puts `seek` on `window` itself, in its recorder's shape.
-  - **Videos recorded in the browser** (`tk-replay/record`): seek, draw, and encode with WebCodecs, so a visitor can download one without a render server. ctbk's videos are rendered outside the browser (Playwright and ffmpeg locally, AWS Batch behind sign-in on a preview Worker).
+  - **Videos recorded in the browser** went to `tk-movie` (below), with mediabunny, so tk-replay doesn't install it.
   - **Left in the sites:** building paths, speeds and their colors, cards, timelines, URL params, and the map.
+- `tk-movie` ([README](../js/packages/tk-movie/README.md); [spec](movies.md)): videos of a map page. Ryan approved factoring ctbk's hosted export, IaC included, 2026-12-27.
+  - **The contract:** `window.__movie = { frames, fps, seek(i), draw }`, with the plan in the page's URL (ctbk's model; njt moves to it).
+  - **Three exporters:**
+    - `tk-movie/record` (moved from tk-replay), with `recordPage` for an iframe and njt's `paintDom`;
+    - `tk-movie-render`: Playwright and ffmpeg, SwiftShader by default, with PNG frames byte-identical run to run;
+    - `tk-movie/worker`: ctbk's job API made generic (`movieJobs` with the site's `validate`, `d1MovieStore`, and `gatewayRenderer`, whose signature now names the site).
+  - **The service** (one Batch queue, image and gateway for every site) is ops's: `specs/movie-service.md` there.
+  - **The demo's movie page** (`movie.html`) is exported both by the CLI and by the iframe recorder.
+  - **No dependency on tk-replay:** a page maps frames to times with tk-movie's `movieTimes`.
 
 Before a package here depends on another: on `dist`, such a dependency names the branch, not a SHA (as in pyrmts). Pinning one package doesn't pin its sibling; only the consumer's lockfile does. No package needs one yet: `tk-multi-select` and `tk-toggle` take the tooltip as a prop. A fix isn't simple, either: a `dist` commit can't name its own SHA, and pinning the sibling at an earlier commit gives consumers a second copy of it unless they pin that commit too. A peer dependency, pinned by the consumer, is the likelier answer.
 

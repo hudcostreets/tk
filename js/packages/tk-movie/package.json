@@ -1,0 +1,67 @@
+{
+  "name": "tk-movie",
+  "version": "0.0.0",
+  "description": "Videos of a map page: one contract for a page in movie mode (`window.__movie`), and three ways to export it: recording in the visitor's browser, a Playwright render CLI, and a hosted job API (a Worker in front of a shared AWS Batch renderer).",
+  "type": "module",
+  "bin": {
+    "tk-movie-render": "./dist/bin.js"
+  },
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    },
+    "./react": {
+      "types": "./dist/react.d.ts",
+      "import": "./dist/react.js"
+    },
+    "./record": {
+      "types": "./dist/record.d.ts",
+      "import": "./dist/record.js"
+    },
+    "./worker": {
+      "types": "./dist/worker.d.ts",
+      "import": "./dist/worker.js"
+    },
+    "./render": {
+      "types": "./dist/render.d.ts",
+      "import": "./dist/render.js"
+    }
+  },
+  "files": [
+    "dist",
+    "src"
+  ],
+  "sideEffects": false,
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/hudcostreets/tk.git",
+    "directory": "js/packages/tk-movie"
+  },
+  "dependencies": {
+    "mediabunny": "^1.66.8"
+  },
+  "peerDependencies": {
+    "playwright-core": "^1.50.0",
+    "react": "^18.2.0 || ^19.0.0"
+  },
+  "peerDependenciesMeta": {
+    "playwright-core": {
+      "optional": true
+    },
+    "react": {
+      "optional": true
+    }
+  },
+  "devDependencies": {
+    "@testing-library/react": "^16.3.3",
+    "@types/node": "^26.6.12",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "happy-dom": "^21.0.4",
+    "playwright-core": "^1.66.1",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1"
+  }
+}

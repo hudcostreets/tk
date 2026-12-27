@@ -1,0 +1,39 @@
+html,
+body {
+  margin: 0;
+  background: #111;
+  color: #eee;
+  font-family: system-ui, sans-serif;
+}
+.movie {
+  position: fixed;
+  inset: 0;
+  overflow: hidden;
+}
+.movie-map {
+  position: absolute;
+  inset: 0;
+}
+.movie-clock {
+  position: absolute;
+  top: 16px;
+  left: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 8px 12px;
+  border-radius: 8px;
+  background: rgba(17, 17, 17, 0.8);
+  font-size: 14px;
+}
+.movie-clock b {
+  font-size: 32px;
+  font-variant-numeric: tabular-nums;
+}
+.movie-credit {
+  position: absolute;
+  right: 12px;
+  bottom: 8px;
+  font-size: 11px;
+  color: #aaa;
+}
