@@ -95,6 +95,7 @@ Set these on the toggle, an ancestor, or `:root`. Defaults follow the text color
 | Variable | Default |
 |---|---|
 | `--tk-tg-on-bg`, `--tk-tg-on-fg` | `#4a6fa5`, `#fff`: the option that's on (the dot's color, with `look="dots"`) |
+| `--tk-tg-on-border` | `--tk-tg-on-bg`: the border of a pill that's on, and of a pressed `ToggleButton` |
 | `--tk-tg-bg`, `--tk-tg-fg` | `transparent`, `inherit` |
 | `--tk-tg-hover-bg` | `currentColor` at 10% |
 | `--tk-tg-border` | `currentColor` at 40%, around the row and between options, or around each pill |
