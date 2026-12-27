@@ -52,6 +52,17 @@ describe('useReplayClock', () => {
     for (let i = 0; i < 5; i++) frames(1)
     expect([Math.round(result.current[0]), cancel.mock.calls.length]).toEqual([80, 0])
   })
+  it('gives its time as a ref, current before React renders it', () => {
+    const { result } = clock({})
+    frames(2)
+    const [shown, seek, ref] = result.current
+    let read = [0, 0]
+    act(() => {
+      seek(500)
+      read = [ref.current, result.current[0]]
+    })
+    expect([Math.round(shown), read, result.current[0], result.current[2] === ref]).toEqual([32, [500, shown], 500, true])
+  })
   it('loops', () => {
     const { result } = clock({ next: t => t <= 40 ? t : null, loop: 0 })
     frames(3)
