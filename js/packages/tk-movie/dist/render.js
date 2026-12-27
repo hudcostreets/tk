@@ -8,6 +8,23 @@ import { mkdir, writeFile } from 'node:fs/promises';
 import { dirname } from 'node:path';
 import { parseArgs } from 'node:util';
 const USAGE = 'Usage: tk-movie-render [-w WIDTH] [-h HEIGHT] [-s SCALE] [-f FRAMES] [-g] [-c CHANNEL] [-t TIMEOUT_MS] URL OUTPUT.mp4|FRAMES_DIR';
+/** `tk-movie-render --help` */
+export const RENDER_HELP = `${USAGE}
+
+Renders a page in movie mode (\`window.__movie\`) to an MP4, or to one PNG per frame in a directory. It prints
+\`frame i/n\` to stderr, then the movie's plan as JSON, which it also writes beside the output (\`OUTPUT.mp4.json\`, or
+\`FRAMES_DIR/movie.json\`).
+
+  -w WIDTH       video pixels wide (default 1080)
+  -h HEIGHT      video pixels high (default 1080)
+  -s SCALE       device pixels per CSS pixel: the page is laid out at WIDTH/SCALE × HEIGHT/SCALE (default 1)
+  -f FRAMES      the frames the page should have; anything else is an error
+  -g             the machine's GL, rather than SwiftShader (WebGL on the CPU, as in a container)
+  -c CHANNEL     a browser channel, e.g. chrome, rather than Playwright's Chromium
+  -t TIMEOUT_MS  for the page to load, and for each seek (default 120000)
+      --help     this
+
+Needs playwright-core, and ffmpeg on PATH for an MP4.`;
 const positive = (value, name, integer = true) => {
     const n = Number(value);
     if (!(n > 0) || (integer && !Number.isInteger(n)))
@@ -24,19 +41,26 @@ export function viewport(width, height, scale) {
     return { width: w, height: h };
 }
 export function parseRenderArgs(argv) {
-    const { values, positionals } = parseArgs({
-        args: argv,
-        allowPositionals: true,
-        options: {
-            width: { type: 'string', short: 'w', default: '1080' },
-            height: { type: 'string', short: 'h', default: '1080' },
-            scale: { type: 'string', short: 's', default: '1' },
-            frames: { type: 'string', short: 'f' },
-            gpu: { type: 'boolean', short: 'g', default: false },
-            channel: { type: 'string', short: 'c' },
-            timeout: { type: 'string', short: 't', default: '120000' },
-        },
-    });
+    const { values, positionals } = (() => {
+        try {
+            return parseArgs({
+                args: argv,
+                allowPositionals: true,
+                options: {
+                    width: { type: 'string', short: 'w', default: '1080' },
+                    height: { type: 'string', short: 'h', default: '1080' },
+                    scale: { type: 'string', short: 's', default: '1' },
+                    frames: { type: 'string', short: 'f' },
+                    gpu: { type: 'boolean', short: 'g', default: false },
+                    channel: { type: 'string', short: 'c' },
+                    timeout: { type: 'string', short: 't', default: '120000' },
+                },
+            });
+        }
+        catch (e) {
+            throw new Error(`${e instanceof Error ? e.message : e}\n${USAGE}`);
+        }
+    })();
     const [url, output] = positionals;
     if (!url || !output || positionals.length > 2)
         throw new Error(USAGE);

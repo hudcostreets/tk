@@ -43,6 +43,24 @@ export interface RenderedMovie {
 
 const USAGE = 'Usage: tk-movie-render [-w WIDTH] [-h HEIGHT] [-s SCALE] [-f FRAMES] [-g] [-c CHANNEL] [-t TIMEOUT_MS] URL OUTPUT.mp4|FRAMES_DIR'
 
+/** `tk-movie-render --help` */
+export const RENDER_HELP = `${USAGE}
+
+Renders a page in movie mode (\`window.__movie\`) to an MP4, or to one PNG per frame in a directory. It prints
+\`frame i/n\` to stderr, then the movie's plan as JSON, which it also writes beside the output (\`OUTPUT.mp4.json\`, or
+\`FRAMES_DIR/movie.json\`).
+
+  -w WIDTH       video pixels wide (default 1080)
+  -h HEIGHT      video pixels high (default 1080)
+  -s SCALE       device pixels per CSS pixel: the page is laid out at WIDTH/SCALE × HEIGHT/SCALE (default 1)
+  -f FRAMES      the frames the page should have; anything else is an error
+  -g             the machine's GL, rather than SwiftShader (WebGL on the CPU, as in a container)
+  -c CHANNEL     a browser channel, e.g. chrome, rather than Playwright's Chromium
+  -t TIMEOUT_MS  for the page to load, and for each seek (default 120000)
+      --help     this
+
+Needs playwright-core, and ffmpeg on PATH for an MP4.`
+
 const positive = (value: string, name: string, integer = true): number => {
   const n = Number(value)
   if (!(n > 0) || (integer && !Number.isInteger(n))) throw new Error(`${name} must be a positive ${integer ? 'integer' : 'number'}, not ${value}`)
@@ -58,19 +76,25 @@ export function viewport(width: number, height: number, scale: number): { width:
 }
 
 export function parseRenderArgs(argv: string[]): RenderOptions {
-  const { values, positionals } = parseArgs({
-    args: argv,
-    allowPositionals: true,
-    options: {
-      width: { type: 'string', short: 'w', default: '1080' },
-      height: { type: 'string', short: 'h', default: '1080' },
-      scale: { type: 'string', short: 's', default: '1' },
-      frames: { type: 'string', short: 'f' },
-      gpu: { type: 'boolean', short: 'g', default: false },
-      channel: { type: 'string', short: 'c' },
-      timeout: { type: 'string', short: 't', default: '120000' },
-    },
-  })
+  const { values, positionals } = (() => {
+    try {
+      return parseArgs({
+        args: argv,
+        allowPositionals: true,
+        options: {
+          width: { type: 'string', short: 'w', default: '1080' },
+          height: { type: 'string', short: 'h', default: '1080' },
+          scale: { type: 'string', short: 's', default: '1' },
+          frames: { type: 'string', short: 'f' },
+          gpu: { type: 'boolean', short: 'g', default: false },
+          channel: { type: 'string', short: 'c' },
+          timeout: { type: 'string', short: 't', default: '120000' },
+        },
+      })
+    } catch (e) {
+      throw new Error(`${e instanceof Error ? e.message : e}\n${USAGE}`)
+    }
+  })()
   const [url, output] = positionals
   if (!url || !output || positionals.length > 2) throw new Error(USAGE)
   if (!/^https?:\/\//.test(url)) throw new Error(`Use an http(s) URL, not ${url}`)

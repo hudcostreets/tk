@@ -33,6 +33,8 @@ In React, `useMoviePage(page | null)` (from `tk-movie/react`) puts it there. Els
   - `drawCanvases(ctx, [mapCanvas, deckCanvas])` draws canvases alone, each over the whole frame.
   - Draw after a seek: deck's canvas is 300×150 until its first draw.
 - **Pixels.** A WebGL canvas keeps its pixels for `drawImage` only with `preserveDrawingBuffer`. Deck's does by default (luma.gl). MapLibre's needs `canvasContextAttributes: { preserveDrawingBuffer: true }`, in movie mode at least.
+- **Exporters differ in what they see.** A screenshot (`tk-movie-render`) shows everything the page shows; `draw` shows only what it paints. So check a page's movie mode in both.
+  - **Hidden controls:** a rule that hides a map control in movie mode can lose to the map library's own, more specific rule. njt's `.movie .maplibregl-ctrl-attrib-button { display: none }` lost to MapLibre's `.maplibregl-ctrl-attrib.maplibregl-compact .maplibregl-ctrl-attrib-button`. The (i) then covered "OpenStreetMap" in screenshots, while `paintDom`, which skips background images, drew frames without it. Match the library's selector, or turn the control off in movie mode (MapLibre's `attributionControl: { compact: false }`).
 - **`px`:** in movie mode, a page should take its canvases' pixel ratio from `px` (MapLibre's `pixelRatio`, deck's `useDevicePixels`), so an iframe recording gets canvases at exactly the video's size on any screen.
 
 ## Recording in the browser (`tk-movie/record`)
@@ -62,9 +64,9 @@ saveMovie(video, 'rush-hour')    // or show `video.blob` in a <video> first
 tk-movie-render [-w 1080] [-h 1080] [-s SCALE] [-f FRAMES] [-g] [-c CHANNEL] [-t TIMEOUT_MS] URL OUT.mp4|DIR
 ```
 
-It opens the page at `w/s × h/s` CSS pixels, with `deviceScaleFactor: s`, and waits for `window.__movie`. Then, for each frame, it seeks and screenshots. The JPEGs go to ffmpeg (libx264, CRF 20, yuv420p, faststart); given a directory instead, it writes PNGs (`0000.png`, …), which are byte for byte the same from run to run, for comparing two builds.
+`--help` lists the options. It opens the page at `w/s × h/s` CSS pixels, with `deviceScaleFactor: s`, and waits for `window.__movie`. Then, for each frame, it seeks and screenshots. The JPEGs go to ffmpeg (libx264, CRF 20, yuv420p, faststart); given a directory instead, it writes PNGs (`0000.png`, …), which are byte for byte the same from run to run, for comparing two builds.
 
-- **Progress:** it prints `frame i/n` to stderr, and writes `OUT.json` (or `DIR/movie.json`) with the plan.
+- **Progress:** it prints `frame i/n` to stderr, and writes the plan to `OUT.mp4.json` (or `DIR/movie.json`).
 - **`-f`:** the frames the page should have; anything else is an error.
 - **GL:** by default it uses SwiftShader (WebGL on the CPU), as a container without a GPU must. `-g` uses the machine's GL.
 - **Browser:** `-c chrome` uses an installed Chrome instead of Playwright's Chromium.

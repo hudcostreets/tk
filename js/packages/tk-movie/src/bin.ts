@@ -1,6 +1,10 @@
 #!/usr/bin/env node
-import { parseRenderArgs, renderMovie } from './render.js'
+import { RENDER_HELP, parseRenderArgs, renderMovie } from './render.js'
 
+if (process.argv.includes('--help')) {
+  console.log(RENDER_HELP)
+  process.exit(0)
+}
 try {
   const movie = await renderMovie(parseRenderArgs(process.argv.slice(2)))
   console.log(JSON.stringify(movie))

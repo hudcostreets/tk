@@ -28,6 +28,8 @@ export interface RenderedMovie {
     fps: number;
     seconds: number;
 }
+/** `tk-movie-render --help` */
+export declare const RENDER_HELP = "Usage: tk-movie-render [-w WIDTH] [-h HEIGHT] [-s SCALE] [-f FRAMES] [-g] [-c CHANNEL] [-t TIMEOUT_MS] URL OUTPUT.mp4|FRAMES_DIR\n\nRenders a page in movie mode (`window.__movie`) to an MP4, or to one PNG per frame in a directory. It prints\n`frame i/n` to stderr, then the movie's plan as JSON, which it also writes beside the output (`OUTPUT.mp4.json`, or\n`FRAMES_DIR/movie.json`).\n\n  -w WIDTH       video pixels wide (default 1080)\n  -h HEIGHT      video pixels high (default 1080)\n  -s SCALE       device pixels per CSS pixel: the page is laid out at WIDTH/SCALE \u00D7 HEIGHT/SCALE (default 1)\n  -f FRAMES      the frames the page should have; anything else is an error\n  -g             the machine's GL, rather than SwiftShader (WebGL on the CPU, as in a container)\n  -c CHANNEL     a browser channel, e.g. chrome, rather than Playwright's Chromium\n  -t TIMEOUT_MS  for the page to load, and for each seek (default 120000)\n      --help     this\n\nNeeds playwright-core, and ffmpeg on PATH for an MP4.";
 /** The page's layout size: whole CSS pixels, so that screenshots come out at exactly the video's size */
 export declare function viewport(width: number, height: number, scale: number): {
     width: number;
