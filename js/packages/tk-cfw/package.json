@@ -1,7 +1,7 @@
 {
   "name": "tk-cfw",
   "version": "0.0.0",
-  "description": "For Cloudflare Workers: Slack alerts when something changes, health checks, and starting GitHub workflows on time.",
+  "description": "For Cloudflare Workers: Slack alerts when something changes, health checks, starting GitHub workflows on time, and counting the D1 rows each request reads.",
   "type": "module",
   "exports": {
     ".": {
