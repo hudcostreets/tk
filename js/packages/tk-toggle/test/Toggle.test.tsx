@@ -3,7 +3,7 @@ import { act, cleanup, render, screen } from '@testing-library/react'
 import { userEvent } from '@testing-library/user-event'
 import { cloneElement, type ReactElement } from 'react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { showSetting, Toggle, type ShowSetting, type TipProps, type ToggleOption } from '../src/index.js'
+import { showSetting, Toggle, ToggleButton, type ShowSetting, type TipProps, type ToggleOption } from '../src/index.js'
 
 afterEach(() => {
   cleanup()
@@ -119,6 +119,90 @@ describe('Toggle', () => {
   it('uses `name` for its radios when given', () => {
     render(<Toggle aria-label="Mode" name="mode" options={OPTIONS} value="stack" onChange={() => {}} />)
     expect(screen.getAllByRole('radio').map(r => (r as HTMLInputElement).name)).toEqual(['mode', 'mode', 'mode', 'mode'])
+  })
+
+  it('leaves none on for `null` or a value no option has; a click then picks one', async () => {
+    const user = userEvent.setup()
+    const onChange = vi.fn()
+    const { rerender } = render(<Toggle legend="Mode" options={OPTIONS} value={null} onChange={onChange} show="text" />)
+    const none = shown()
+    rerender(<Toggle legend="Mode" options={OPTIONS} value={'custom' as Mode} onChange={onChange} show="text" />)
+    const unknown = shown()
+    await user.click(screen.getByText('Stacked'))
+    expect([none, unknown, onChange.mock.calls]).toEqual([
+      ['Lines: text', 'Stacked: text tip "Stacked bars"', '%: text tip "Percent"', 'Off: text disabled tip "No labels: lines have none"'],
+      ['Lines: text', 'Stacked: text tip "Stacked bars"', '%: text tip "Percent"', 'Off: text disabled tip "No labels: lines have none"'],
+      [['stack']],
+    ])
+  })
+
+  it('gives each option `data-value`, and its own `className`', () => {
+    const options: ToggleOption<'a' | 'b'>[] = [{ value: 'a', label: 'A', className: 'current' }, { value: 'b', label: 'B' }]
+    render(<Toggle aria-label="Span" options={options} value="a" onChange={() => {}} look="pills" />)
+    const labels = [...document.querySelectorAll<HTMLLabelElement>('.tk-tg-option')]
+    expect([screen.getByRole('group').dataset.look, labels.map(l => [l.className, l.dataset.value])]).toEqual([
+      'pills',
+      [['tk-tg-option current', 'a'], ['tk-tg-option', 'b']],
+    ])
+  })
+})
+
+describe('ToggleButton', () => {
+  /** The button: its name for screen readers, what it shows, whether it's pressed or disabled, and its tip. */
+  function button(): string {
+    const b = screen.getByRole('button')
+    const icon = b.querySelector('.tk-tg-icon')
+    const name = b.querySelector('.tk-tg-sr')?.textContent ?? b.textContent
+    const tip = b.dataset.tip ?? b.title
+    return [
+      `${name}:`,
+      icon ? `icon ${icon.textContent}` : 'text',
+      b.getAttribute('aria-pressed') === 'true' ? 'pressed' : 'not pressed',
+      b.getAttribute('aria-disabled') === 'true' && 'disabled',
+      tip && `tip "${tip}"`,
+    ].filter(Boolean).join(' ')
+  }
+
+  it('toggles on a click, saying whether it is pressed', async () => {
+    const user = userEvent.setup()
+    const onChange = vi.fn()
+    const { rerender } = render(<ToggleButton label="Notes" pressed={false} onChange={onChange} />)
+    const off = button()
+    await user.click(screen.getByRole('button'))
+    rerender(<ToggleButton label="Notes" pressed onChange={onChange} />)
+    await user.click(screen.getByRole('button'))
+    expect([off, button(), onChange.mock.calls]).toEqual(['Notes: text not pressed', 'Notes: text pressed', [[true], [false]]])
+  })
+
+  it('shows its icon, named for screen readers and in its tip; or text', () => {
+    const { rerender } = render(<ToggleButton label="Play" icon={<b>▶</b>} pressed={false} onChange={() => {}} Tip={MarkTip} />)
+    const icon = button()
+    rerender(<ToggleButton label="Play" icon={<b>▶</b>} show="text" pressed={false} onChange={() => {}} Tip={MarkTip} />)
+    expect([icon, button()]).toEqual(['Play: icon ▶ not pressed tip "Play"', 'Play: text not pressed'])
+  })
+
+  it('when disabled, takes focus and shows its tip, but a click or Enter does nothing', async () => {
+    const user = userEvent.setup()
+    const onChange = vi.fn()
+    render(<ToggleButton label="Annotations" tip="None in this range" disabled pressed={false} onChange={onChange} />)
+    await user.tab()
+    const focused = document.activeElement === screen.getByRole('button')
+    await user.keyboard('{Enter}')
+    await user.click(screen.getByRole('button'))
+    expect([focused, button(), onChange.mock.calls]).toEqual([
+      true,
+      'Annotations: text not pressed disabled tip "None in this range"',
+      [],
+    ])
+  })
+
+  it("runs its own `onClick` first, which can cancel the change", async () => {
+    const user = userEvent.setup()
+    const onChange = vi.fn()
+    const clicks: string[] = []
+    render(<ToggleButton label="Notes" pressed={false} onChange={onChange} onClick={e => { clicks.push('own'); e.preventDefault() }} className="mine" />)
+    await user.click(screen.getByRole('button'))
+    expect([clicks, onChange.mock.calls, screen.getByRole('button').className]).toEqual([['own'], [], 'tk-tg-button mine'])
   })
 })
 

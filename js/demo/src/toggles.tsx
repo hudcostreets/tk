@@ -1,5 +1,5 @@
 import { useEffect, useState, type ReactNode } from 'react'
-import { showSetting, Toggle as TkToggle, type ToggleOption, type ToggleProps } from 'tk-toggle'
+import { showSetting, Toggle as TkToggle, ToggleButton as TkToggleButton, type ToggleButtonProps, type ToggleOption, type ToggleProps } from 'tk-toggle'
 import 'tk-toggle/style.css'
 import { Tooltip, TooltipGroup } from 'tk-tooltip'
 
@@ -9,6 +9,11 @@ const show = showSetting('tk-demo:show')
 /** The site's toggle: its tooltip, and the setting. A call can still pass its own `show`. */
 function Toggle<V extends string>(props: ToggleProps<V>) {
   return <TkToggle Tip={Tooltip} show={show.useShow()} {...props} />
+}
+
+/** The site's on/off button, likewise */
+function ToggleButton(props: ToggleButtonProps) {
+  return <TkToggleButton Tip={Tooltip} show={show.useShow()} {...props} />
 }
 
 function Icon({ children }: { children: ReactNode }) {
@@ -64,6 +69,22 @@ const WINDOWS: ToggleOption<Window>[] = [
   { value: 'mo', label: '1mo', tip: 'Last month only', disabled: true },
 ]
 
+type Range = '1w' | '1mo' | '3mo' | '1y' | 'all'
+const RANGES: ToggleOption<Range>[] = [
+  { value: '1w', label: '1w', tip: 'The last week' },
+  { value: '1mo', label: '1mo', tip: 'The last month' },
+  { value: '3mo', label: '3mo', tip: 'The last 3 months' },
+  { value: '1y', label: '1y', tip: 'The last year' },
+  { value: 'all', label: 'All', tip: 'Since 2013' },
+]
+
+type Sort = 'riders' | 'name' | 'change'
+const SORTS: ToggleOption<Sort>[] = [
+  { value: 'riders', label: 'Most riders' },
+  { value: 'name', label: 'Name' },
+  { value: 'change', label: 'Biggest change since last year' },
+]
+
 /** Shift+I, as a site's omnibar binds it */
 function useShiftI() {
   useEffect(() => {
@@ -84,6 +105,10 @@ export function Toggles() {
   const [period, setPeriod] = useState<Period>('am')
   const [win, setWin] = useState<Window>('all')
   const [dots, setDots] = useState<Window>('yr')
+  const [range, setRange] = useState<Range | null>('3mo')
+  const [sort, setSort] = useState<Sort>('riders')
+  const [notes, setNotes] = useState(false)
+  const [playing, setPlaying] = useState(false)
   return (
     <>
       <section>
@@ -128,6 +153,34 @@ export function Toggles() {
         </div>
         <p>Without a <code>Tip</code>, tips that are strings become native <code>title</code>s:</p>
         <TkToggle legend="Window" options={WINDOWS} value={win} onChange={setWin} />
+      </section>
+      <section>
+        <h2>Pills, none on, a column, and on/off buttons</h2>
+        <p>
+          <code>look="pills"</code>. A range picked by hand matches no preset, so <code>value</code> is <code>null</code> and
+          none is on; picking a preset turns it on again.
+        </p>
+        <div className="row">
+          <Toggle legend="Range" look="pills" options={RANGES} value={range} onChange={setRange} />
+          <button onClick={() => setRange(null)}>Pick dates by hand</button>
+          <code>{JSON.stringify({ range })}</code>
+        </div>
+        <p><code>--tk-tg-options-direction: column</code>, as plain radio buttons and as joined buttons:</p>
+        <div className="row top">
+          <Toggle className="column" legend="Sort" look="dots" options={SORTS} value={sort} onChange={setSort} />
+          <Toggle className="column" legend="Sort" options={SORTS} value={sort} onChange={setSort} />
+        </div>
+        <p><code>ToggleButton</code>: one <code>aria-pressed</code> button in the same look. The third is disabled, and its tip says why.</p>
+        <div className="row">
+          <ToggleButton label="Notes" show="text" pressed={notes} onChange={setNotes} />
+          <ToggleButton
+            label={playing ? 'Pause' : 'Play'}
+            icon={<Icon>{playing ? <path d="M7 3v10M13 3v10" strokeWidth={2.4} /> : <path d="M6 3l9 5-9 5z" fill="currentColor" />}</Icon>}
+            pressed={playing}
+            onChange={setPlaying}
+          />
+          <ToggleButton label="Annotations" show="text" tip="No annotations in this range" disabled pressed={false} onChange={() => {}} />
+        </div>
       </section>
     </>
   )

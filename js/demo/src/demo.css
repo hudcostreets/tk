@@ -90,3 +90,11 @@ p {
   fill: #3b82f6;
   cursor: pointer;
 }
+.column {
+  --tk-tg-direction: column;
+  --tk-tg-align: start;
+  --tk-tg-options-direction: column;
+}
+.row.top {
+  align-items: start;
+}

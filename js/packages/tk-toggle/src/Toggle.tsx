@@ -12,6 +12,8 @@ export interface ToggleOption<V extends string> {
   /** Shown, but can't be picked. It still takes focus (`aria-disabled`, not `disabled`), so that keyboard users reach
    *  its `tip`, which can say why. */
   disabled?: boolean | undefined
+  /** A class for this option's `<label>`, which also has `data-value`. */
+  className?: string | undefined
 }
 
 /** A tooltip component, such as `tk-tooltip`'s `Tooltip`. */
@@ -22,7 +24,9 @@ export interface TipProps {
 
 export interface ToggleProps<V extends string> extends Omit<FieldsetHTMLAttributes<HTMLFieldSetElement>, 'onChange'> {
   options: readonly ToggleOption<V>[]
-  value: V
+  /** The option that's on. `null`, or a value no option has, leaves none on: e.g. a range picked by hand, which no
+   *  preset matches. */
+  value: V | null
   onChange: (value: V) => void
   /** The group's name, shown before the options (or above them: `--tk-tg-direction: column`). Without one, give the
    *  group an `aria-label`. */
@@ -31,15 +35,25 @@ export interface ToggleProps<V extends string> extends Omit<FieldsetHTMLAttribut
   show?: Show | undefined
   /** Shows each option's tip. Without it, a tip that's a string becomes the option's `title`. */
   Tip?: ComponentType<TipProps> | undefined
-  /** Joined buttons, or the browser's own radio buttons in a row. Default: `'buttons'`. */
-  look?: 'buttons' | 'dots' | undefined
+  /** Joined buttons, separate pills, or the browser's own radio buttons. Default: `'buttons'`. */
+  look?: 'buttons' | 'pills' | 'dots' | undefined
   /** The radios' `name`. Default: one of React's `useId`s. */
   name?: string | undefined
 }
 
-const empty = (node: ReactNode) => node === undefined || node === null || node === false || node === ''
+export const empty = (node: ReactNode) => node === undefined || node === null || node === false || node === ''
 
-/** A row of options, exactly one on: a `<fieldset>` of native radios, so arrow keys, a single tab stop and "2 of 3,
+/** An option's face: its icon, naming it for screen readers, or its label. */
+export function Face({ icon, label }: { icon: ReactNode, label: ReactNode }) {
+  return icon === undefined
+    ? <>{label}</>
+    : <>
+      <span className="tk-tg-icon" aria-hidden>{icon}</span>
+      <span className="tk-tg-sr">{label}</span>
+    </>
+}
+
+/** A row of options, at most one on: a `<fieldset>` of native radios, so arrow keys, a single tab stop and "2 of 3,
  *  selected" in screen readers come from the browser. */
 export function Toggle<V extends string>({
   options, value, onChange, legend, show = 'icons', Tip, look = 'buttons', name, className, ...rest
@@ -57,7 +71,8 @@ export function Toggle<V extends string>({
           const label = (
             <label
               key={o.value}
-              className="tk-tg-option"
+              className={o.className ? `tk-tg-option ${o.className}` : 'tk-tg-option'}
+              data-value={o.value}
               data-icon={icon || undefined}
               title={tipped && !Tip && typeof tip === 'string' ? tip : undefined}
             >
@@ -69,12 +84,7 @@ export function Toggle<V extends string>({
                 aria-disabled={o.disabled || undefined}
                 onChange={() => { if (!o.disabled) onChange(o.value) }}
               />
-              {icon
-                ? <>
-                  <span className="tk-tg-icon" aria-hidden>{o.icon}</span>
-                  <span className="tk-tg-sr">{o.label}</span>
-                </>
-                : o.label}
+              <Face icon={icon ? o.icon : undefined} label={o.label} />
             </label>
           )
           return tipped && Tip ? <Tip key={o.value} content={tip}>{label}</Tip> : label
