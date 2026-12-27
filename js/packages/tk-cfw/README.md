@@ -1,6 +1,6 @@
 # `tk-cfw`
 
-Pieces for [Cloudflare Workers][workers] that run on a cron and watch something: [Slack alerts](#alerts) when it breaks or recovers, and a [`/health`](#health) endpoint. Also a [clock](#clock) that starts GitHub workflows on time. No dependencies.
+Pieces for [Cloudflare Workers][workers] that run on a cron and watch something: [Slack alerts](#alerts) when it breaks or recovers, and a [`/health`](#health) endpoint. Also a [clock](#clock) that starts GitHub workflows on time, and a count of the [D1 rows](#rows-read) each request reads. No dependencies.
 
 ```ts
 import { SlackClient } from '@open-athena/thrds'
@@ -70,5 +70,27 @@ export default {
 - **Token:** a fine-grained one, for that repo only, with "Actions: read and write". If the Slack message says `HTTP 401: Bad credentials`, it has probably expired.
 - **Inputs:** a workflow started this way gets its inputs' defaults, unlike one started by `schedule:`. If those defaults are for manual runs, such as a dry run, set them here.
 - **Keep the workflow's `schedule:`** as a fallback if running twice is harmless. Give it a `concurrency` group, so that the late run waits its turn.
+
+## Rows read
+
+D1 bills rows read, and a query whose plan looks indexed can still read a whole table. crashes' count said `SEARCH crashes USING INDEX dt_severity (dt<?)`, and read all 7.1M crashes on every page view. D1 can't be told to refuse such a query, so count what each request reads:
+
+```ts
+import { meterRowsRead } from 'tk-cfw'
+
+const fetch = meterRowsRead(handle, {
+  bindings: ['CRASHES_DB', 'VEHICLES_DB'],
+  budget: url => (url.pathname === '/crashes/count' ? 25_000 : 5_000),
+})
+
+export default { fetch } satisfies ExportedHandler<Env>
+```
+
+- **Every response** says how many rows its request read, in `X-D1-Rows-Read`.
+- **A request over its budget** is logged as one line of JSON, with each query's SQL and count (or passed to `over`). Turn on Workers Logs (`[observability]`) to keep those lines.
+- **In tests**, run a page's real requests against production's schema in a local D1 (wrangler's `getPlatformProxy`), and check `rowsRead(response)` against the budget. A test catches a bad plan before it ships; the log catches what tests missed.
+- **Elsewhere**, such as a cron: `new RowsRead().wrap(env.DB)`, then read `total` and `queries`.
+
+`all()`, `run()`, `first()` and `batch()` are counted, and so are sessions from `withSession()`. `first()` runs as `all()`, since only `all()` returns D1's `meta`, and D1 reads the same rows either way. `raw()` and `exec()` aren't counted: D1 returns no `meta` for them.
 
 [workers]: https://developers.cloudflare.com/workers/

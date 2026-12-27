@@ -29,10 +29,12 @@ Packages are named for what they do, `tk-<package>`, not for a layer such as "ui
 | `tk-cfw` (TS, for Workers) | `alerts`: rules → change detection → Slack thread. Built | njt `workers/lib/alerts.ts` | njt; then crashes, hbt |
 | | `health`: the `/health` format and route. Built | njt `workers/monitor` | njt; then any that add a `/health` |
 | | `clock`: start GHA workflows on time. Built | ctbk `gbfs/clock`, disky `infra/cf/cron-dispatch` | path next; then crashes, ctbk, disky (which has two) |
+| | `rows-read`: the D1 rows each request reads, in a header, and logged past a per-route budget. Built | crashes `api/src/rows-read.ts` (`specs/d1-rows-read.md` step 4) | crashes; then ctbk, emoji, electeds |
 | `tk-multi-select` (React) | Items, overlapping group sections, nested groups, "only" links; plus ctbk's Escape and item order, hbt's flip, and a choice of what unchecking the last item does (below) | path `www/src/MultiSelect.tsx`, with its e2e tests (`www/e2e/multi-select.spec.ts`); the API in pltly's `specs/controls.md`, which this replaces | path, ctbk, hbt, disky |
 | `tk-tooltip` (React) | Hover, keyboard focus, dismiss; the renderer use-kbd's `SpeedDial` takes. Options: tips the pointer can move into (ctbk), click to pin open (disky), a table cell as the target, and neighbors swapping at once (disky) | ctbk `www/src/components/Tip.tsx`, disky `site/src/Tooltip.tsx` | ctbk, path, hbt, njt, awair, disky |
 | `tk-toggle` (React) | A row of joined buttons, exactly one on. Native radios underneath (below): text or icons, a tooltip per option, disabled options. Colors come from CSS variables | njt `www/src/components/Segmented.tsx`, for the markup; hbt `www/src/components/Toggle.tsx`, for the features | hbt, path, ctbk, njt, disky; pltly's plot toggles |
 | `tk-og` (TS, for Workers) | Drawing link-preview cards: font widths, text fitting, rasterizing. And caching: a card that does real work is stored globally (R2, keyed by its data's version, not the deploy), and fetches the same API URLs its page will, so the page is warm when someone clicks through (crashes' `specs/d1-rows-read.md` §3). The cards themselves stay in each project | disky `packages/pages-kit/src/og/{interMetrics,text,render}.ts`, which path's and crashes' `www/worker/og/` began as copies of | disky, path, crashes |
+| `tk-catalog` (TS + React) | One `/catalog.json` format for each site's data, a validator, and the Data page's table showing a site's rows beside its peers' (`specs/data-catalog.md`) | njt `www/src/lib/catalog.ts`, `www/src/pages/DataPage.tsx` | njt, path; then hbt, ctbk, crashes |
 
 ### What differs on purpose, and what doesn't
 
@@ -125,8 +127,10 @@ Take one package through to a consumer pinning it before starting the next. Each
 1. **`tk-cfw`'s `alerts` and `health`:** done. njt has pinned it since 2026-12-20.
 2. **`tk-cfw`'s `clock`:** published. path first: smallest change, biggest gain. Its `specs/tk-clock.md` has the steps.
 3. **`tk-multi-select`:** path has pinned it since 2026-12-20. Then ctbk, hbt, disky. Then **`tk-tooltip`** (published 2026-12-22) and **`tk-toggle`** (published 2026-12-23, with a site-wide icons/text setting: `specs/done/tooltip-toggle-next.md`); path has specs to adopt both.
-4. **crashes:** `clock`, then `alerts`.
-5. **`tk-og`.**
+4. **`tk-cfw`'s `rows-read`:** published 2026-12-27, from crashes' D1 fixes. crashes swaps its own copy for it first, which runs its 35 rows-read tests against a local D1 through the shared one. Then ctbk and emoji.
+5. **crashes:** `clock`, then `alerts`.
+6. **`tk-og`.** Its card store waits on crashes' bucket decision (its notebook, #18d).
+7. **`tk-catalog`:** after `tk-toggle`'s adoptions. njt first, then path, which gets its first Data page.
 
 ## Built so far
 
@@ -160,6 +164,10 @@ Take one package through to a consumer pinning it before starting the next. Each
   - **Removed or renamed rules:** one that was firing stayed in the state forever. Now its thread gets resolved, as ctbk already did.
   - **`checks`:** they come from the alert rules, so a project gets the shared `/health` format without writing anything new.
   - **Bucket types:** only the R2 methods that are used, so any version of `@cloudflare/workers-types` fits.
+- `tk-cfw`'s `rows-read` ([README](../js/packages/tk-cfw/README.md#rows-read)). What changed from crashes' version on the way:
+  - **`batch()` is counted**, since ctbk, emoji and electeds use it, and D1's own `batch` is given its own statements, not the wrappers. Sessions from `withSession()` are counted too.
+  - **`meterRowsRead`** does what crashes' `handle` did by hand: wrap each binding, set `X-D1-Rows-Read`, and report a request over its budget. The budget can be per route, and `over` replaces the default `console.warn`.
+  - **D1 types** are structural, as the bucket types are; `test/workers.test-d.ts` checks that Cloudflare's own `D1Database` fits.
 
 Before a package here depends on another: on `dist`, such a dependency names the branch, not a SHA (as in pyrmts). Pinning one package doesn't pin its sibling; only the consumer's lockfile does. No package needs one yet: `tk-multi-select` and `tk-toggle` take the tooltip as a prop. A fix isn't simple, either: a `dist` commit can't name its own SHA, and pinning the sibling at an earlier commit gives consumers a second copy of it unless they pin that commit too. A peer dependency, pinned by the consumer, is the likelier answer.
 
