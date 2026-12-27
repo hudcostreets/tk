@@ -12,6 +12,13 @@ describe('niceTicks', () => {
     ])
   })
 
+  it('rounds ticks to their step, however fine', () => {
+    expect([niceTicks(0.0000214, 0.0000316, { n: 5 }), niceTicks(0.1, 0.7, { n: 6 })]).toEqual([
+      [0.0000225, 0.000025, 0.0000275, 0.00003],
+      [0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7],
+    ])
+  })
+
   it('an axis from 0 that ends on a tick past the top, stepping by whole numbers (path\'s and crashes\' `ticks`)', () => {
     const axis = (max: number) => niceTicks(0, max, { n: 5, steps: [1, 2, 5], cover: true, minStep: 1 })
     expect([axis(47), axis(3), axis(0.4), axis(0), axis(1234)]).toEqual([

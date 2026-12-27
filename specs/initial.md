@@ -179,7 +179,7 @@ Take one package through to a consumer pinning it before starting the next. Each
 - `tk-og` ([README](../js/packages/tk-og/README.md)), from disky's `pages-kit/src/og/` and path's and crashes' `www/worker/og/`, which began as copies of it and drifted. What changed on the way:
   - **Widths for every character Inter has** (2,849), generated from the font files tk-og ships (`scripts/inter-widths.py`). The copies had 100 or 102 characters, and guessed the rest (disky: the average lowercase width; path and crashes: 0.7 em). A character Inter lacks gets `.notdef`'s width, the box resvg draws.
   - **The fonts ship with it**, with the OFL, so the widths and the served files can't drift apart.
-  - **One `niceTicks`** for disky's ticks inside a range (steps including 2.5) and path's and crashes' axes from 0 that end on a tick past the top, whole numbers only (`cover`, `minStep`).
+  - **One `niceTicks`** for disky's ticks inside a range (steps including 2.5) and path's and crashes' axes from 0 that end on a tick past the top, whole numbers only (`cover`, `minStep`). Against both on 200,000 random ranges it matches path's everywhere and disky's on every range wider than 0.001; on finer ones disky's rounding to 6 decimals gave ticks like `0.000087` for `0.0000875`, and tk-og rounds to the step instead.
   - **`serveCard`**: the three sites' `serve.ts`, with `version` the data's where a site has one, not only the deploy's, and the static card for a URL that names no card as well as for failures.
   - **Left in the sites:** cards, frames, palettes, legends, and chart layouts.
 
