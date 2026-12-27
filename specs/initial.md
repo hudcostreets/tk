@@ -131,6 +131,7 @@ Take one package through to a consumer pinning it before starting the next. Each
 5. **crashes:** `alerts`, for `njsp-snapshot`'s three problem alerts, which never say when they're over (crashes' `specs/tk-alerts.md`, 2026-12-27). No `clock` (above).
 6. **`tk-og`.** Its card store waits on crashes' bucket decision (its notebook, #18d).
 7. **`tk-catalog`:** published 2026-12-27, ahead of `tk-toggle`'s adoptions since it's small. njt first, then path, which gets its first Data page.
+8. **`tk-replay`:** animated vehicles on a map, for njt's replay and live map and ctbk's ride animation. Proposed by njt's session, approved by Ryan 2026-12-27 to follow `tk-og`: [`replay.md`](replay.md). njt first, then ctbk.
 
 ## Built so far
 
