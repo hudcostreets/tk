@@ -80,23 +80,78 @@ export function rowsRead(response) {
 }
 export const DEFAULT_ROWS_BUDGET = 50_000;
 /**
- * `handle`, counting the D1 rows each request reads through `bindings`: every response says how many
- * (`ROWS_READ_HEADER`), and a request over its budget is reported, with each query's count. `ctx` is optional, so tests
- * can call it with a request and an env alone.
+ * A run of a handler: the env with its D1 bindings counted, and a context whose `waitUntil` work is tracked, so that
+ * `settled` resolves once that work has finished, including work it started in turn.
+ */
+function meter(env, ctx, bindings) {
+    const rows = new RowsRead();
+    const metered = { ...env };
+    for (const name of bindings)
+        metered[name] = rows.wrap(env[name]);
+    const pending = [];
+    const waits = (c) => typeof c?.waitUntil === 'function';
+    const context = waits(ctx)
+        ? new Proxy(ctx, {
+            get(target, prop) {
+                if (prop === 'waitUntil') {
+                    return (promise) => {
+                        pending.push(promise);
+                        target.waitUntil(promise);
+                    };
+                }
+                return own(target, prop);
+            },
+        })
+        : ctx;
+    async function settled() {
+        for (let done = 0; done < pending.length;) {
+            const batch = pending.slice(done);
+            done = pending.length;
+            await Promise.allSettled(batch);
+        }
+    }
+    /** Run `check` now, or, if the handler deferred work with `waitUntil`, once that work has finished. */
+    function after(check) {
+        if (pending.length && waits(ctx))
+            ctx.waitUntil(settled().then(check));
+        else
+            check();
+    }
+    return { rows, metered, context: context, after };
+}
+/**
+ * `handle`, counting the D1 rows each request reads through `bindings`. Every response says how many it had read by
+ * the time it was sent (`ROWS_READ_HEADER`). A request over its budget is reported, with each query's count, once any
+ * work it deferred with `ctx.waitUntil` has finished too. `ctx` is optional, so tests can call it with a request and an
+ * env alone.
  */
 export function meterRowsRead(handle, { bindings, budget = DEFAULT_ROWS_BUDGET, over = warn }) {
     return async (request, env, ctx) => {
-        const meter = new RowsRead();
-        const metered = { ...env };
-        for (const name of bindings)
-            metered[name] = meter.wrap(env[name]);
-        const response = withHeader(await handle(request, metered, ctx), ROWS_READ_HEADER, String(meter.total));
+        const { rows, metered, context, after } = meter(env, ctx, bindings);
+        const response = withHeader(await handle(request, metered, context), ROWS_READ_HEADER, String(rows.total));
         const url = new URL(request.url);
         const limit = typeof budget === 'number' ? budget : budget(url);
-        if (meter.total > limit) {
-            over({ path: url.pathname, search: url.search, rows_read: meter.total, budget: limit, queries: meter.queries });
-        }
+        after(() => {
+            if (rows.total > limit)
+                over({ path: url.pathname, search: url.search, rows_read: rows.total, budget: limit, queries: rows.queries });
+        });
         return response;
+    };
+}
+/**
+ * A `scheduled` handler, counting the D1 rows each run reads through `bindings`, including work it deferred with
+ * `ctx.waitUntil`. A run over its budget is reported, with each query's count. `budget` can depend on the cron, for a
+ * Worker with several.
+ */
+export function meterCronRowsRead(handle, { bindings, budget = DEFAULT_ROWS_BUDGET, over = warn }) {
+    return async (controller, env, ctx) => {
+        const { rows, metered, context, after } = meter(env, ctx, bindings);
+        await handle(controller, metered, context);
+        const limit = typeof budget === 'number' ? budget : budget(controller.cron);
+        after(() => {
+            if (rows.total > limit)
+                over({ cron: controller.cron, rows_read: rows.total, budget: limit, queries: rows.queries });
+        });
     };
 }
 function warn(report) {

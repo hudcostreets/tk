@@ -76,20 +76,21 @@ export default {
 D1 bills rows read, and a query whose plan looks indexed can still read a whole table. crashes' count said `SEARCH crashes USING INDEX dt_severity (dt<?)`, and read all 7.1M crashes on every page view. D1 can't be told to refuse such a query, so count what each request reads:
 
 ```ts
-import { meterRowsRead } from 'tk-cfw'
+import { meterCronRowsRead, meterRowsRead } from 'tk-cfw'
 
-const fetch = meterRowsRead(handle, {
-  bindings: ['CRASHES_DB', 'VEHICLES_DB'],
-  budget: url => (url.pathname === '/crashes/count' ? 25_000 : 5_000),
-})
-
-export default { fetch } satisfies ExportedHandler<Env>
+export default {
+  fetch: meterRowsRead(handle, {
+    bindings: ['CRASHES_DB', 'VEHICLES_DB'],
+    budget: url => (url.pathname === '/crashes/count' ? 25_000 : 5_000),
+  }),
+  scheduled: meterCronRowsRead(tick, { bindings: ['CRASHES_DB'], budget: 20_000 }),
+} satisfies ExportedHandler<Env>
 ```
 
-- **Every response** says how many rows its request read, in `X-D1-Rows-Read`.
-- **A request over its budget** is logged as one line of JSON, with each query's SQL and count (or passed to `over`). Turn on Workers Logs (`[observability]`) to keep those lines.
+- **Every response** says how many rows its request had read when it was sent, in `X-D1-Rows-Read`.
+- **A request or cron run over its budget** is logged as one line of JSON, with each query's SQL and count (or passed to `over`). Work deferred with `ctx.waitUntil` counts toward the budget: the check waits for it. Turn on Workers Logs (`[observability]`) to keep those lines.
 - **In tests**, run a page's real requests against production's schema in a local D1 (wrangler's `getPlatformProxy`), and check `rowsRead(response)` against the budget. A test catches a bad plan before it ships; the log catches what tests missed.
-- **Elsewhere**, such as a cron: `new RowsRead().wrap(env.DB)`, then read `total` and `queries`.
+- **Anywhere else:** `const rows = new RowsRead()`, use `rows.wrap(env.DB)` in place of `env.DB`, then read `rows.total` and `rows.queries`.
 
 `all()`, `run()`, `first()` and `batch()` are counted, and so are sessions from `withSession()`. `first()` runs as `all()`, since only `all()` returns D1's `meta`, and D1 reads the same rows either way. `raw()` and `exec()` aren't counted: D1 returns no `meta` for them.
 

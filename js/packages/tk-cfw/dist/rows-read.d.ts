@@ -46,27 +46,39 @@ export declare class RowsRead {
 export declare const ROWS_READ_HEADER = "X-D1-Rows-Read";
 /** The rows a response says its request read (`ROWS_READ_HEADER`), for tests; `null` without the header. */
 export declare function rowsRead(response: Response): number | null;
-/** A request that read more rows than its budget. */
-export interface OverBudget {
-    path: string;
-    search: string;
+/** A request or cron run that read more rows than its budget. */
+export type OverBudget = {
     rows_read: number;
     budget: number;
     queries: QueryRows[];
-}
-export interface MeterOptions<E> {
+} & ({
+    path: string;
+    search: string;
+} | {
+    cron: string;
+});
+export interface MeterOptions<E, K> {
     /** The env's D1 bindings to count. */
     bindings: readonly (keyof E & string)[];
-    /** Rows a request may read: one number, or per request, e.g. by route. 50,000 by default. */
-    budget?: number | ((url: URL) => number);
-    /** What to do with a request over its budget. By default, `console.warn` it as one line of JSON, for Workers Logs. */
+    /** Rows a run may read: one number, or per run (by request URL, or by cron). 50,000 by default. */
+    budget?: number | ((key: K) => number);
+    /** What to do with a run over its budget. By default, `console.warn` it as one line of JSON, for Workers Logs. */
     over?: (report: OverBudget) => void;
 }
 export declare const DEFAULT_ROWS_BUDGET = 50000;
 /**
- * `handle`, counting the D1 rows each request reads through `bindings`: every response says how many
- * (`ROWS_READ_HEADER`), and a request over its budget is reported, with each query's count. `ctx` is optional, so tests
- * can call it with a request and an env alone.
+ * `handle`, counting the D1 rows each request reads through `bindings`. Every response says how many it had read by
+ * the time it was sent (`ROWS_READ_HEADER`). A request over its budget is reported, with each query's count, once any
+ * work it deferred with `ctx.waitUntil` has finished too. `ctx` is optional, so tests can call it with a request and an
+ * env alone.
  */
-export declare function meterRowsRead<E extends object, C = unknown>(handle: (request: Request, env: E, ctx: C) => Promise<Response>, { bindings, budget, over }: MeterOptions<E>): (request: Request, env: E, ctx?: C) => Promise<Response>;
+export declare function meterRowsRead<E extends object, C = unknown>(handle: (request: Request, env: E, ctx: C) => Promise<Response>, { bindings, budget, over }: MeterOptions<E, URL>): (request: Request, env: E, ctx?: C) => Promise<Response>;
+/**
+ * A `scheduled` handler, counting the D1 rows each run reads through `bindings`, including work it deferred with
+ * `ctx.waitUntil`. A run over its budget is reported, with each query's count. `budget` can depend on the cron, for a
+ * Worker with several.
+ */
+export declare function meterCronRowsRead<E extends object, S extends {
+    cron: string;
+}, C = unknown>(handle: (controller: S, env: E, ctx: C) => Promise<void>, { bindings, budget, over }: MeterOptions<E, string>): (controller: S, env: E, ctx?: C) => Promise<void>;
 //# sourceMappingURL=rows-read.d.ts.map
