@@ -28,6 +28,8 @@ import 'tk-tooltip/style.css'
 | `maxWidth` | The widest this tip may be: pixels, or any CSS length. It sets `--tk-tip-max-width` on the tip |
 | `tipProps` | Attributes for the tip's element, which is in a portal under `<body>`: e.g. `{ 'data-keep-pin': '' }`, for an app's click-outside handler to recognize. `className` adds to `tk-tip` |
 
+On a touch screen, a tap opens a tip. After a tap, the browser sends the mouse events a click would (`mouseenter` through `click`), so the tip opens as it does on hover. It stays until a tap elsewhere sends the `mouseleave`. Checked with Playwright as a Pixel 7, on plain, focusable and `interactive` targets, inside a `TooltipGroup` and out. `mouseOnly` turns that off. A page that cancels `touchend` (some map and gesture code does) gets no such events, so its tips don't open on a tap: use `pinnable` there.
+
 A disabled `<button>` gets no pointer events in some browsers. To explain why one is disabled, wrap it, or use `aria-disabled` instead.
 
 ## `TooltipGroup`
@@ -69,7 +71,7 @@ Tips are in a portal, so set these on `:root` or a theme selector. Defaults foll
 | `--tk-tip-font-size`, `--tk-tip-line-height`, `--tk-tip-padding`, `--tk-tip-radius`, `--tk-tip-shadow` | `0.8rem`, `1.4`, `0.35em 0.6em`, `4px`, a soft shadow |
 | `--tk-tip-max-width` | `24em`, or a tip's `maxWidth`. The tip also stays inside the viewport, and its text wraps |
 | `--tk-tip-z` | `10000`: above use-kbd's modals (`9999`), and so inside its shortcuts modal, as well as `tk-multi-select`'s list (`1000`) |
-| `--tk-tip-pin-hint`, `--tk-tip-unpin-hint` | `"click to pin"`, `"pinned · Esc or click elsewhere to close"`; `none` hides them |
+| `--tk-tip-pin-hint`, `--tk-tip-unpin-hint` | `"click to pin"`, `"pinned · Esc or click elsewhere to close"`; on touch screens (`pointer: coarse`), `"tap to pin"`, `"pinned · tap elsewhere to close"`. `none` hides them |
 
 Classes, for anything else: `.tk-tip` (with `data-interactive`, `data-pinnable` and `data-pinned`), `.tk-tip-arrow`, `.tk-tip-ref` (with `data-pinnable`).
 
