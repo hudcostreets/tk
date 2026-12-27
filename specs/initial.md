@@ -28,7 +28,7 @@ Packages are named for what they do, `tk-<package>`, not for a layer such as "ui
 |---|---|---|---|
 | `tk-cfw` (TS, for Workers) | `alerts`: rules → change detection → Slack thread. Built | njt `workers/lib/alerts.ts` | njt; then crashes, hbt |
 | | `health`: the `/health` format and route. Built | njt `workers/monitor` | njt; then any that add a `/health` |
-| | `clock`: start GHA workflows on time. Built | ctbk `gbfs/clock`, disky `infra/cf/cron-dispatch` | path next; then crashes, ctbk, disky (which has two) |
+| | `clock`: start GHA workflows on time. Built | ctbk `gbfs/clock`, disky `infra/cf/cron-dispatch` | path (since 2026-12-21); then ctbk, disky (which has two). Not crashes: its `njsp-snapshot` Worker dispatches the daily when NJSP publishes |
 | | `rows-read`: the D1 rows each request reads, in a header, and logged past a per-route budget. Built | crashes `api/src/rows-read.ts` (`specs/d1-rows-read.md` step 4) | crashes; then ctbk, emoji, electeds |
 | `tk-multi-select` (React) | Items, overlapping group sections, nested groups, "only" links; plus ctbk's Escape and item order, hbt's flip, and a choice of what unchecking the last item does (below) | path `www/src/MultiSelect.tsx`, with its e2e tests (`www/e2e/multi-select.spec.ts`); the API in pltly's `specs/controls.md`, which this replaces | path, ctbk, hbt, disky |
 | `tk-tooltip` (React) | Hover, keyboard focus, dismiss; the renderer use-kbd's `SpeedDial` takes. Options: tips the pointer can move into (ctbk), click to pin open (disky), a table cell as the target, and neighbors swapping at once (disky) | ctbk `www/src/components/Tip.tsx`, disky `site/src/Tooltip.tsx` | ctbk, path, hbt, njt, awair, disky |
@@ -108,9 +108,9 @@ Its repo, Workers (including its own clock), buckets, Pulumi stack, Cloudflare t
 
 One multi-package repo, for pieces too small to be worth a repo each. A package moves to its own when it needs its own roadmap: there's one session per repo, so work on packages that share one queues up. Existing SHA pins keep working after a move. `thrds`, `pyrmts`, `pltly`, `use-prms` and `use-kbd` each have a purpose and users of their own, and stay as they are.
 
-## Why path and crashes need the clock
+## Why path needs the clock
 
-GHA's scheduler isn't usable for anything timely. Median lateness across seven workflows was 4-6 h in October, 7-8 h in November, and 11-14 h in December. ctbk solved this with a Worker whose cron starts them; path and crashes haven't got the fix.
+GHA's scheduler isn't usable for anything timely. Median lateness across seven workflows was 4-6 h in October, 7-8 h in November, and 11-14 h in December. ctbk solved this with a Worker whose cron starts them, and path has used `clock` since 2026-12-21. crashes turned out not to need it (found 2026-12-27): since 2026-12-05 its `njsp-snapshot` Worker commits NJSP's new data hourly and dispatches the daily right away, so `daily.yml`'s own `schedule:` is only a fallback.
 
 ## Conventions
 
@@ -128,7 +128,7 @@ Take one package through to a consumer pinning it before starting the next. Each
 2. **`tk-cfw`'s `clock`:** published. path first: smallest change, biggest gain. Its `specs/tk-clock.md` has the steps.
 3. **`tk-multi-select`:** path has pinned it since 2026-12-20. Then ctbk, hbt, disky. Then **`tk-tooltip`** (published 2026-12-22) and **`tk-toggle`** (published 2026-12-23, with a site-wide icons/text setting: `specs/done/tooltip-toggle-next.md`); path has specs to adopt both.
 4. **`tk-cfw`'s `rows-read`:** published 2026-12-27, from crashes' D1 fixes. crashes swaps its own copy for it first, which runs its 35 rows-read tests against a local D1 through the shared one. Then ctbk and emoji.
-5. **crashes:** `clock`, then `alerts`.
+5. **crashes:** `alerts`, for `njsp-snapshot`'s three problem alerts, which never say when they're over (crashes' `specs/tk-alerts.md`, 2026-12-27). No `clock` (above).
 6. **`tk-og`.** Its card store waits on crashes' bucket decision (its notebook, #18d).
 7. **`tk-catalog`:** after `tk-toggle`'s adoptions. njt first, then path, which gets its first Data page.
 
