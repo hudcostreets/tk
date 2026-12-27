@@ -110,6 +110,8 @@ Set these on the toggle, an ancestor, or `:root`. Defaults follow the text color
 | `--tk-tg-legend-font-size`, `--tk-tg-legend-fg` | `0.85em`, `inherit` |
 | `--tk-tg-dots-gap` | `0.8em`, between options with `look="dots"` |
 
+The rules are single classes, so an app can override them easily. That also means an app's own `button` rules win where they're more specific: Vite's starter CSS has `button:hover { border-color }` and themed `button` colors, which gave path's `ToggleButton`s a purple hover border and hid their pressed color. Wrap such rules in `:where()` (`:where(button:hover)`), or leave tk's buttons out (`button:not(.tk-tg-button)`, as path does).
+
 Classes, for anything else: `.tk-tg` (with `data-look`), `.tk-tg-legend`, `.tk-tg-options`, `.tk-tg-option` (with `data-value`, and `data-icon` while it shows its icon), `.tk-tg-icon`, `.tk-tg-button` (with `aria-pressed`). To share the row's width equally, as njt's do: `.tk-tg-option { flex: 1 1 0 }`.
 
 The joined buttons' dividers are a 1px shadow on each option's leading edges, which the row clips at its border. They don't depend on the options being siblings, so a `Tip` may wrap each option in an element of its own.
