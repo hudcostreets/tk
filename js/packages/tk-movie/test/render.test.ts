@@ -20,12 +20,15 @@ describe('parseRenderArgs', () => {
       fail(['-w', '0', 'http://x/', 'a.mp4']),
       fail(['-s', '1.5', '-w', '1000', 'http://x/', 'a.mp4']),
       fail(['-w', '1081', 'http://x/', 'a.mp4']),
+      // Node's advice after its first sentence varies by version
+      fail(['-x', 'http://x/', 'a.mp4'])?.replace(/^(Unknown option '-x'\.).*\n/, '$1 <advice>\n'),
     ]).toEqual([
       'Usage: tk-movie-render [-w WIDTH] [-h HEIGHT] [-s SCALE] [-f FRAMES] [-g] [-c CHANNEL] [-t TIMEOUT_MS] URL OUTPUT.mp4|FRAMES_DIR',
       'Use an http(s) URL, not file:///a.html',
       'Width must be a positive integer, not 0',
       '1000×1080 at scale 1.5 isn\'t whole CSS pixels (666.6666666666666×720)',
       'H.264 needs even dimensions, not 1081×1080',
+      'Unknown option \'-x\'. <advice>\nUsage: tk-movie-render [-w WIDTH] [-h HEIGHT] [-s SCALE] [-f FRAMES] [-g] [-c CHANNEL] [-t TIMEOUT_MS] URL OUTPUT.mp4|FRAMES_DIR',
     ])
   })
 })
