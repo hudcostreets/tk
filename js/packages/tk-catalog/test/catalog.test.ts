@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { duplicateLinks, fetchCatalog, mergeCatalogs, parseCatalog, type Catalog, type Group } from '../src/index.js'
+import { duplicateLinks, fetchCatalog, mergeCatalogs, MODES, parseCatalog, type Catalog, type Group } from '../src/index.js'
 import { NJT, PATH_JSON } from './fixtures.js'
 
 afterEach(() => {
@@ -121,6 +121,15 @@ const shape = (groups: Group[]) => groups.map(({ mode, rows }) => [
   mode.title,
   rows.map(({ site, id, own, where }) => `${own ? 'own' : 'peer'} ${site.id}#${id}: ${where.name} <${where.url}>`),
 ])
+
+describe('MODES', () => {
+  it('are in the order Data pages show them', () => {
+    expect(MODES.map(m => `${m.id}: ${m.title}`)).toEqual([
+      'bus: Bus', 'commuter-rail: Commuter rail', 'light-rail: Light rail', 'path: PATH', 'ferry: Ferry', 'bike: Bike',
+      'bridges-tunnels: Bridges and tunnels', 'airports: Airports', 'crashes: Crashes',
+    ])
+  })
+})
 
 describe('mergeCatalogs', () => {
   it('groups by mode, own rows first', () => {

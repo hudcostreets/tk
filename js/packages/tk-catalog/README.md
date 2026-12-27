@@ -63,7 +63,7 @@ function DataPage() {
 
 | | |
 |---|---|
-| `MODES` | The modes, with titles, in the order Data pages show them: bus, commuter rail, light rail, PATH, ferry, bike, bridges and tunnels, crashes. A new mode is a new version of this package, not of the format |
+| `MODES` | The modes, with titles, in the order Data pages show them: bus, commuter rail, light rail, PATH, ferry, bike, bridges and tunnels, airports, crashes. A new mode is a new version of this package, not of the format |
 | `parseCatalog(json)` | Checks a peer's catalog field by field, and resolves its relative links against its `site.url`. Throws a `CatalogError` (its `path` says where, e.g. `datasets[2].holder`) for a wrong `version`, a missing or empty field, a `holder` it doesn't list, an `id` used twice, or a link that isn't http(s). A dataset whose mode this version doesn't know is skipped with a warning, so a peer can start a new mode before everyone has upgraded |
 | `fetchCatalog(url, init?)` | `fetch`, then `parseCatalog`. No hook or loading state: fetch with whatever the site uses |
 | `mergeCatalogs(own, peers, options?)` | The datasets, grouped by mode in `MODES` order, with modes that have none left out. In each group the site's own rows come first, then each peer's. Each row carries its `site`, whether it's `own`, and `where`: its holder, for the Where column |

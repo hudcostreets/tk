@@ -13,6 +13,7 @@ export const MODES = [
   { id: 'ferry', title: 'Ferry' },
   { id: 'bike', title: 'Bike' },
   { id: 'bridges-tunnels', title: 'Bridges and tunnels' },
+  { id: 'airports', title: 'Airports' },
   { id: 'crashes', title: 'Crashes' },
 ] as const
 
