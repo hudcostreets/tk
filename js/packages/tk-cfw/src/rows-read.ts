@@ -121,7 +121,7 @@ export type OverBudget = {
 export interface MeterOptions<E, K> {
   /** The env's D1 bindings to count. One the env lacks is skipped. */
   bindings: readonly (keyof E & string)[]
-  /** Rows a run may read: one number, or per run (by request URL, or by cron). 50,000 by default. */
+  /** Rows a run may read: one number, or per run (from the request's URL, or the cron's controller). 50,000 by default. */
   budget?: number | ((key: K) => number)
   /** What to do with a run over its budget. By default, `console.warn` it as one line of JSON, for Workers Logs. */
   over?: (report: OverBudget) => void
@@ -197,17 +197,17 @@ export function meterRowsRead<E extends object, C = unknown>(
 
 /**
  * A `scheduled` handler, counting the D1 rows each run reads through `bindings`, including work it deferred with
- * `ctx.waitUntil`. A run over its budget is reported, with each query's count. `budget` can depend on the cron, for a
- * Worker with several.
+ * `ctx.waitUntil`. A run over its budget is reported, with each query's count. `budget` gets the controller, so it can
+ * depend on the cron (a Worker with several) or the time (a minutely cron that does more on the hour).
  */
 export function meterCronRowsRead<E extends object, S extends { cron: string }, C = unknown>(
   handle: (controller: S, env: E, ctx: C) => Promise<void>,
-  { bindings, budget = DEFAULT_ROWS_BUDGET, over = warn }: MeterOptions<E, string>,
+  { bindings, budget = DEFAULT_ROWS_BUDGET, over = warn }: MeterOptions<E, S>,
 ): (controller: S, env: E, ctx?: C) => Promise<void> {
   return async (controller, env, ctx) => {
     const { rows, metered, context, after } = meter(env, ctx, bindings)
     await handle(controller, metered, context)
-    const limit = typeof budget === 'number' ? budget : budget(controller.cron)
+    const limit = typeof budget === 'number' ? budget : budget(controller)
     after(() => {
       if (rows.total > limit) over({ cron: controller.cron, rows_read: rows.total, budget: limit, queries: rows.queries })
     })

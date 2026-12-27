@@ -142,14 +142,14 @@ export function meterRowsRead(handle, { bindings, budget = DEFAULT_ROWS_BUDGET, 
 }
 /**
  * A `scheduled` handler, counting the D1 rows each run reads through `bindings`, including work it deferred with
- * `ctx.waitUntil`. A run over its budget is reported, with each query's count. `budget` can depend on the cron, for a
- * Worker with several.
+ * `ctx.waitUntil`. A run over its budget is reported, with each query's count. `budget` gets the controller, so it can
+ * depend on the cron (a Worker with several) or the time (a minutely cron that does more on the hour).
  */
 export function meterCronRowsRead(handle, { bindings, budget = DEFAULT_ROWS_BUDGET, over = warn }) {
     return async (controller, env, ctx) => {
         const { rows, metered, context, after } = meter(env, ctx, bindings);
         await handle(controller, metered, context);
-        const limit = typeof budget === 'number' ? budget : budget(controller.cron);
+        const limit = typeof budget === 'number' ? budget : budget(controller);
         after(() => {
             if (rows.total > limit)
                 over({ cron: controller.cron, rows_read: rows.total, budget: limit, queries: rows.queries });

@@ -60,7 +60,7 @@ export type OverBudget = {
 export interface MeterOptions<E, K> {
     /** The env's D1 bindings to count. One the env lacks is skipped. */
     bindings: readonly (keyof E & string)[];
-    /** Rows a run may read: one number, or per run (by request URL, or by cron). 50,000 by default. */
+    /** Rows a run may read: one number, or per run (from the request's URL, or the cron's controller). 50,000 by default. */
     budget?: number | ((key: K) => number);
     /** What to do with a run over its budget. By default, `console.warn` it as one line of JSON, for Workers Logs. */
     over?: (report: OverBudget) => void;
@@ -75,10 +75,10 @@ export declare const DEFAULT_ROWS_BUDGET = 50000;
 export declare function meterRowsRead<E extends object, C = unknown>(handle: (request: Request, env: E, ctx: C) => Promise<Response>, { bindings, budget, over }: MeterOptions<E, URL>): (request: Request, env: E, ctx?: C) => Promise<Response>;
 /**
  * A `scheduled` handler, counting the D1 rows each run reads through `bindings`, including work it deferred with
- * `ctx.waitUntil`. A run over its budget is reported, with each query's count. `budget` can depend on the cron, for a
- * Worker with several.
+ * `ctx.waitUntil`. A run over its budget is reported, with each query's count. `budget` gets the controller, so it can
+ * depend on the cron (a Worker with several) or the time (a minutely cron that does more on the hour).
  */
 export declare function meterCronRowsRead<E extends object, S extends {
     cron: string;
-}, C = unknown>(handle: (controller: S, env: E, ctx: C) => Promise<void>, { bindings, budget, over }: MeterOptions<E, string>): (controller: S, env: E, ctx?: C) => Promise<void>;
+}, C = unknown>(handle: (controller: S, env: E, ctx: C) => Promise<void>, { bindings, budget, over }: MeterOptions<E, S>): (controller: S, env: E, ctx?: C) => Promise<void>;
 //# sourceMappingURL=rows-read.d.ts.map
