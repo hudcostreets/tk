@@ -38,3 +38,20 @@ crashes disables Victim Type while the chart stacks by Make, and will disable mo
 
 - **County groups:** crashes will group counties by their metropolitan planning organization (NJTPA's 13, DVRPC's 4, SJTPO's 4), which `groupSections` covers.
 - **"All" wording:** `summary` covers "All" instead of "All Counties".
+
+## As built (tk, 2026-12-27)
+
+All five are in `tk-multi-select`, with tests (40) and demos at http://localhost:5445/#tk-multi-select ("In place", "Counts, a bar, and search", "Extras in the list", "Disabled, with a reason").
+
+1. **`inline`**, not a second export: the same component draws the rows in a `<fieldset class="tk-ms-list">`, no button or portal. `legend` names it (default: `label`); `className` goes on the fieldset. The rows, rules, swatches, groups, `empty`, links and tips are the same code as the dropdown's. Tab goes through its checkboxes and "only" buttons.
+2. **`item.detail`** is muted (`--tk-ms-muted`), tabular figures, pushed to the label's end. **`renderItem({ item, checked, defaultNode })`** draws only the label part; `defaultNode` is the label (`.tk-ms-text`) then the detail (`.tk-ms-detail`). The checkbox, the swatch, "only" and the link stay tk's.
+3. **`searchable`**: `true`, or a number (the box shows when there are more items than that). Case-insensitive on labels. Focus starts in the box; ArrowDown goes to the first checkbox that can take focus (a locked "All" is skipped); Escape closes as usual; closing clears the query. With a query:
+   - the "All" row reads "All matching", its checkbox acts on the rows shown, and it gets an "only" of its own ("Only the Makes matching");
+   - group rows filter by their own label; a nested group shows with its matching members, or with all of them when its own label matches;
+   - nothing matching shows "No matches".
+   Each group row's checkbox and "only" still act on the whole group: a group is one row, and acting on part of it would make its tri-state lie.
+4. **`header`, `footer`**: inside the panel and the inline list, above the rows (and above the search box) and below them; the footer has a divider. The demo's strip map selects with the exported `toggle` and `solo`.
+5. **`disabled: string`**: the dropdown's button stays focusable (`aria-disabled`, not `disabled`), so keyboard users reach the tip; it won't open. The reason is the tip through `Tip`, else `title`, and `aria-describedby` points at a visually hidden copy either way. Inline, the `<fieldset>` is disabled, with the same tip and description.
+
+Also: item rows carry `data-value`, so an app can style rows by item (disky's per-row tints).
+

@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 import { cleanup, render, screen } from '@testing-library/react'
 import { userEvent } from '@testing-library/user-event'
-import { useState, type ReactNode } from 'react'
+import { cloneElement, useState, type ReactElement, type ReactNode } from 'react'
 import { afterEach, describe, expect, it } from 'vitest'
 import { MultiSelect, type MultiSelectProps, type TipProps } from '../src/index.js'
 
@@ -32,9 +32,9 @@ function Days({ initial = [], ...props }: Partial<MultiSelectProps<Day>> & { ini
 const output = () => screen.getByRole('status').textContent
 const button = () => screen.getByRole('button', { name: /^Days:/ })
 
-/** Each checkbox in the open list: its label, "on" / "off" / "some", and whether it's locked. */
-function rows(): string[] {
-  return [...screen.getByRole('dialog').querySelectorAll('input')].map(input => {
+/** Each checkbox in the open list (or `within`): its label, "on" / "off" / "some", and whether it's locked. */
+function rows(within: Element = screen.getByRole('dialog')): string[] {
+  return [...within.querySelectorAll<HTMLInputElement>('input[type="checkbox"]')].map(input => {
     const state = input.indeterminate ? 'some' : input.checked ? 'on' : 'off'
     return `${input.closest('label')!.textContent}: ${state}${input.disabled ? ', locked' : ''}`
   })
@@ -65,8 +65,9 @@ describe('MultiSelect', () => {
       'Sunday: off',
       'Holiday: off',
     ])
+    // The "All" row first
     expect([...screen.getByRole('dialog').querySelectorAll('.tk-ms-row')].map(r => r.hasAttribute('data-nested')))
-      .toEqual([false, false, false, false, false, true, true, false])
+      .toEqual([false, false, false, false, false, false, true, true, false])
     expect(screen.getAllByRole('group').map(g => g.getAttribute('aria-label'))).toEqual(['Kinds', 'Days'])
   })
 
@@ -212,5 +213,189 @@ describe('MultiSelect', () => {
     const Tip = ({ content, children }: TipProps) => <span data-tip={String(content)}>{children}</span>
     await open(<Days Tip={Tip} items={ITEMS.map(i => i.value === 'hol' ? { ...i, tip: 'A tip' } : i)} />)
     expect([...document.querySelectorAll('[data-tip]')].map(t => [t.getAttribute('data-tip'), t.textContent])).toEqual([['A tip', 'Holiday']])
+  })
+})
+
+describe('inline', () => {
+  it('lists the rows in place, in a fieldset named by `label` or `legend`, with no button or portal', async () => {
+    const user = userEvent.setup()
+    render(<Days inline nestedGroups={[WEEKEND]} initial={['mon']} />)
+    const list = screen.getByRole('group', { name: 'Days' })
+    const before = rows(list)
+    await user.click(screen.getByRole('checkbox', { name: 'Tuesday' }))
+    await user.click(screen.getByRole('button', { name: 'Only Weekend' }))
+    expect([
+      list.tagName,
+      list.className,
+      screen.queryByRole('button', { name: /^Days:/ }),
+      screen.queryByRole('dialog'),
+      before,
+      output(),
+    ]).toEqual([
+      'FIELDSET',
+      'tk-ms-list',
+      null,
+      null,
+      ['All Days: some', 'Monday: on', 'Tuesday: off', 'Wednesday: off', 'Weekend: off', 'Saturday: off', 'Sunday: off', 'Holiday: off'],
+      'sat sun',
+    ])
+    cleanup()
+    render(<Days inline legend="Day of week" />)
+    expect(screen.getByRole('group', { name: 'Day of week' }).querySelector('legend')!.textContent).toBe('Day of week')
+  })
+})
+
+describe('row content', () => {
+  const MAKES = [
+    { value: 'ford', label: 'Ford', detail: '1.2M' },
+    { value: 'kia', label: 'Kia', detail: '310k' },
+    { value: 'saab', label: 'Saab' },
+  ] as const
+  type Make = typeof MAKES[number]['value']
+
+  /** Each row's label parts: its text, then its detail. */
+  function parts(within: Element) {
+    return [...within.querySelectorAll('.tk-ms-row label')].map(l => [...l.querySelectorAll('.tk-ms-text, .tk-ms-detail, .mine')].map(e => e.textContent))
+  }
+
+  it("shows an item's `detail` after its label, and marks item rows with their value", () => {
+    render(<MultiSelect<Make> inline items={MAKES} selected={[]} onChange={() => {}} label="Makes" />)
+    const list = screen.getByRole('group')
+    expect([parts(list), [...list.querySelectorAll('.tk-ms-row')].map(r => r.getAttribute('data-value'))]).toEqual([
+      [[], ['Ford', '1.2M'], ['Kia', '310k'], ['Saab']],
+      [null, 'ford', 'kia', 'saab'],
+    ])
+  })
+
+  it('`renderItem` draws the label part, given the item, whether it is checked, and the stock node', async () => {
+    const user = userEvent.setup()
+    const seen: string[] = []
+    function Makes() {
+      const [selected, setSelected] = useState<Make[]>(['kia'])
+      return (
+        <MultiSelect<Make>
+          inline
+          items={MAKES}
+          selected={selected}
+          onChange={setSelected}
+          empty="allow"
+          label="Makes"
+          renderItem={({ item, checked, defaultNode }) => {
+            seen.push(`${item.value} ${checked ? 'on' : 'off'}`)
+            return item.value === 'saab' ? <span className="mine">Saab (gone)</span> : defaultNode
+          }}
+        />
+      )
+    }
+    render(<Makes />)
+    const first = seen.splice(0)
+    await user.click(screen.getByRole('checkbox', { name: 'Saab (gone)' }))
+    expect([first, seen, parts(screen.getByRole('group'))]).toEqual([
+      ['ford off', 'kia on', 'saab off'],
+      ['ford off', 'kia on', 'saab on'],
+      [[], ['Ford', '1.2M'], ['Kia', '310k'], ['Saab (gone)']],
+    ])
+  })
+})
+
+describe('searchable', () => {
+  it('filters rows by label, case-insensitively, starting with focus in the box', async () => {
+    const user = await open(<Days searchable nestedGroups={[WEEKEND]} groupSections={[{ groups: [{ label: 'Weekdays', values: ['mon', 'tue', 'wed'] }] }]} />)
+    const box = screen.getByRole('searchbox', { name: 'Search Days' })
+    const focused = document.activeElement === box
+    await user.keyboard('SU')
+    const su = rows()
+    await user.clear(box)
+    await user.keyboard('week')
+    expect([focused, su, rows()]).toEqual([
+      true,
+      // A nested group's row comes with its matching members
+      ['All matching: on', 'Weekend: on', 'Sunday: on'],
+      ['All matching: on', 'Weekdays: on', 'Weekend: on', 'Saturday: on', 'Sunday: on'],
+    ])
+  })
+
+  it('with a query, the all row and its "only" act on the matching items', async () => {
+    const user = await open(<Days searchable initial={['mon', 'hol']} />)
+    await user.keyboard('day')
+    await user.click(screen.getByRole('button', { name: 'Only the Days matching' }))
+    const only = output()
+    await user.clear(screen.getByRole('searchbox'))
+    await user.keyboard('t')
+    await user.click(screen.getByRole('checkbox', { name: 'All matching' }))
+    // "t": Tuesday, Saturday; all were on, so they leave
+    expect([only, output()]).toEqual(['mon tue wed sat sun hol', 'mon wed sun hol'])
+  })
+
+  it('says when nothing matches; ArrowDown goes to the first row that can take focus; closing clears the query', async () => {
+    // All are on, so the "All" row is locked: ArrowDown skips it
+    const user = await open(<Days searchable />)
+    await user.keyboard('zz')
+    const none = screen.getByRole('dialog').querySelector('.tk-ms-none')?.textContent
+    await user.clear(screen.getByRole('searchbox'))
+    await user.keyboard('{ArrowDown}')
+    const first = (document.activeElement as HTMLInputElement).closest('label')?.textContent
+    await user.keyboard('{Escape}')
+    await user.click(button())
+    expect([none, first, (screen.getByRole('searchbox') as HTMLInputElement).value]).toEqual(['No matches', 'Monday', ''])
+  })
+
+  it('Escape in the box closes the list', async () => {
+    const user = await open(<Days searchable />)
+    await user.keyboard('mo{Escape}')
+    expect([screen.queryByRole('dialog'), document.activeElement === button()]).toEqual([null, true])
+  })
+
+  it('a number shows the box only past that many items', async () => {
+    await open(<Days searchable={6} />)
+    const at = screen.queryByRole('searchbox')
+    cleanup()
+    await open(<Days searchable={5} />)
+    expect([at, screen.queryByRole('searchbox') !== null]).toEqual([null, true])
+  })
+})
+
+describe('header and footer', () => {
+  it('go inside the list, above and below the rows, in a dropdown or in place', async () => {
+    const content = (root: Element) => [...root.children].map(e => e.className.split(' ')[0])
+    await open(<Days header={<b>Map</b>} footer={<b>Reset</b>} searchable />)
+    const dropdown = content(screen.getByRole('dialog'))
+    cleanup()
+    render(<Days inline header={<b>Map</b>} footer={<b>Reset</b>} />)
+    const list = content(screen.getByRole('group', { name: 'Days' }))
+    expect([dropdown, list, screen.getByText('Map').closest('.tk-ms-header') !== null]).toEqual([
+      ['tk-ms-header', 'tk-ms-search', 'tk-ms-row', 'tk-ms-section', 'tk-ms-footer'],
+      ['tk-ms-legend', 'tk-ms-header', 'tk-ms-row', 'tk-ms-section', 'tk-ms-footer'],
+      true,
+    ])
+  })
+})
+
+describe('disabled with a reason', () => {
+  /** Marks its child with the tip, as a tooltip would wrap it. */
+  const MarkTip = ({ content, children }: TipProps) => cloneElement(children as ReactElement<{ 'data-tip': unknown }>, { 'data-tip': content })
+  const REASON = 'Stacked by make: victim type is fixed'
+
+  it("doesn't open, but takes focus, says why in `title` and to screen readers", async () => {
+    const user = userEvent.setup()
+    render(<Days disabled={REASON} />)
+    await user.tab()
+    const b = button() as HTMLButtonElement
+    await user.click(b)
+    const described = document.getElementById(b.getAttribute('aria-describedby')!)?.textContent
+    expect([screen.queryByRole('dialog'), document.activeElement === b, b.disabled, b.getAttribute('aria-disabled'), b.title, described])
+      .toEqual([null, true, false, 'true', REASON, REASON])
+  })
+
+  it('shows the reason through `Tip` when given', async () => {
+    render(<Days disabled={REASON} Tip={MarkTip} />)
+    expect([button().dataset.tip, button().title]).toEqual([REASON, ''])
+  })
+
+  it('in place, disables the fieldset, with the reason', () => {
+    render(<Days inline disabled={REASON} />)
+    const list = screen.getByRole('group', { name: 'Days' }) as HTMLFieldSetElement
+    expect([list.disabled, list.title, document.getElementById(list.getAttribute('aria-describedby')!)?.textContent])
+      .toEqual([true, REASON, REASON])
   })
 })

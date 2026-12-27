@@ -1,6 +1,6 @@
 import { StrictMode, useRef, useState, type ReactNode } from 'react'
 import { createRoot } from 'react-dom/client'
-import { MultiSelect, type Empty, type Group, type Item, type MultiSelectProps } from 'tk-multi-select'
+import { MultiSelect, solo, toggle, type Empty, type Group, type Item, type MultiSelectProps } from 'tk-multi-select'
 import 'tk-multi-select/style.css'
 import { AnchorTooltip, Tooltip, TooltipGroup, pointAt } from 'tk-tooltip'
 import 'tk-tooltip/style.css'
@@ -55,6 +55,71 @@ const SECTORS: Item<Sector>[] = [
   { value: 'car', label: 'Car' },
 ]
 
+type Severity = 'fatal' | 'injury' | 'other'
+const SEVERITIES: Item<Severity>[] = [
+  { value: 'fatal', label: 'Fatal', color: '#d62728' },
+  { value: 'injury', label: 'Injury', color: '#ff7f0e' },
+  { value: 'other', label: 'Other', color: '#7f7f7f' },
+]
+type Victim = 'driver' | 'passenger' | 'pedestrian' | 'cyclist' | 'unknown'
+const VICTIMS: Item<Victim>[] = [
+  { value: 'driver', label: 'Driver' },
+  { value: 'passenger', label: 'Passenger' },
+  { value: 'pedestrian', label: 'Pedestrian' },
+  { value: 'cyclist', label: 'Cyclist' },
+  { value: 'unknown', label: 'Unknown' },
+]
+
+/** Crashes by make, most first: a count at each row's end, and a bar for its share */
+const MAKE_COUNTS: [string, number][] = [
+  ['Toyota', 1_610_000], ['Honda', 1_340_000], ['Ford', 1_210_000], ['Nissan', 980_000], ['Chevrolet', 870_000],
+  ['Hyundai', 610_000], ['Jeep', 540_000], ['Dodge', 420_000], ['Kia', 310_000], ['Subaru', 260_000], ['BMW', 240_000],
+  ['Mercedes-Benz', 230_000], ['Volkswagen', 190_000], ['Lexus', 150_000], ['Acura', 140_000], ['GMC', 120_000],
+  ['Mazda', 110_000], ['Ram', 98_000], ['Audi', 92_000], ['Infiniti', 71_000], ['Chrysler', 64_000], ['Buick', 52_000],
+  ['Cadillac', 47_000], ['Volvo', 41_000], ['Mitsubishi', 38_000], ['Lincoln', 33_000], ['Tesla', 21_000], ['Saab', 4_000],
+]
+const count = (n: number) => n >= 1e6 ? `${(n / 1e6).toFixed(1)}M` : `${Math.round(n / 1e3)}k`
+const MAKES: Item<string>[] = MAKE_COUNTS.map(([make, n]) => ({ value: make.toLowerCase(), label: make, detail: count(n) }))
+const SHARE = Object.fromEntries(MAKE_COUNTS.map(([make, n]) => [make.toLowerCase(), n / MAKE_COUNTS[0]![1]]))
+
+/** Stations, with a strip map above the list: a click on a dot selects with the package's own rules. */
+function MapDemo() {
+  const all = STATIONS.map(s => s.value)
+  const [selected, setSelected] = useState<Station[]>([])
+  const on = selected.length ? selected : all
+  const map = (
+    <svg className="strip" viewBox="0 0 240 36" role="group" aria-label="Map">
+      <line x1={12} y1={18} x2={228} y2={18} />
+      {STATIONS.map((st, i) => (
+        <circle
+          key={st.value}
+          cx={12 + i * 30.8}
+          cy={18}
+          r={7}
+          fill={on.includes(st.value) ? st.color : 'transparent'}
+          stroke={st.color}
+          onClick={e => setSelected(e.shiftKey ? solo(all, [st.value]) : toggle(all, on, [st.value], 'all'))}
+        >
+          <title>{st.label}</title>
+        </circle>
+      ))}
+    </svg>
+  )
+  return (
+    <section>
+      <h2>Extras in the list</h2>
+      <p>
+        <code>header</code>: a strip map above the rows. A click on a station toggles it with the exported <code>toggle</code>{' '}
+        (Shift+click: <code>solo</code>), so it follows the same rules as the checkboxes. <code>footer</code>: a note.
+      </p>
+      <div className="row">
+        <MultiSelect<Station> label="Stations" items={STATIONS} selected={selected} onChange={setSelected} header={map} footer={<small>Shift+click a station for only it.</small>} />
+        <code>{JSON.stringify(selected)}</code>
+      </div>
+    </section>
+  )
+}
+
 /** A picker with its own state, and the state shown beside it. */
 function Demo<T extends string>({ title, note, initial = [], ...props }: { title: string, note: ReactNode, initial?: T[] } & Omit<MultiSelectProps<T>, 'selected' | 'onChange'>) {
   const [selected, setSelected] = useState<T[]>(initial)
@@ -67,6 +132,18 @@ function Demo<T extends string>({ title, note, initial = [], ...props }: { title
         <code>{JSON.stringify(selected)}</code>
       </div>
     </section>
+  )
+}
+
+function InlinePair() {
+  const [severity, setSeverity] = useState<Severity[]>([])
+  const [victims, setVictims] = useState<Victim[]>(['pedestrian', 'cyclist'])
+  return (
+    <div className="row top">
+      <MultiSelect<Severity> inline legend="Severity" label="Severities" items={SEVERITIES} selected={severity} onChange={setSeverity} />
+      <MultiSelect<Victim> inline legend="Victim type" label="Victims" items={VICTIMS} selected={victims} onChange={setVictims} />
+      <code>{JSON.stringify({ severity, victims })}</code>
+    </div>
   )
 }
 
@@ -258,7 +335,33 @@ function App() {
         groupSections={[{ groups: [{ label: 'Transit', values: ['bus', 'rail', 'path', 'ferry'] }] }]}
         empty="lock"
       />
+      <section>
+        <h2>In place</h2>
+        <p><code>inline</code>: the same rows, rules and "only" buttons, in a <code>&lt;fieldset&gt;</code>, with no button or portal.</p>
+        <InlinePair />
+      </section>
+      <Demo<string>
+        title="Counts, a bar, and search"
+        note={<>
+          <code>detail</code> puts each make's count at its row's end; <code>renderItem</code> adds a bar for its share,
+          keeping the stock row. <code>searchable={'{10}'}</code>: a box, since there are more than 10 makes. Type, then the
+          "All" row acts on the matches.
+        </>}
+        label="Makes"
+        items={MAKES}
+        searchable={10}
+        renderItem={({ item, defaultNode }) => <>{defaultNode}<span className="share"><span style={{ width: `${SHARE[item.value]! * 100}%` }} /></span></>}
+      />
+      <MapDemo />
       <Demo<Sector> title="Disabled" note="Doesn't open." label="Sectors" items={SECTORS} disabled />
+      <Demo<Victim>
+        title="Disabled, with a reason"
+        note={<><code>disabled="…"</code>: its tip says why, and it still takes focus, so keyboard users reach the tip.</>}
+        label="Victims"
+        items={VICTIMS}
+        disabled="Stacked by make: the victim type is fixed"
+        Tip={Tooltip}
+      />
       <div className="spacer" />
       <Demo<Station>
         title="At the foot of the page"

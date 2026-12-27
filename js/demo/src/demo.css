@@ -98,3 +98,32 @@ p {
 .row.top {
   align-items: start;
 }
+/* A fixed track, so the counts before it line up */
+.share {
+  flex-shrink: 0;
+  width: 3em;
+  margin-left: 0.5em;
+}
+.share > span {
+  display: block;
+  height: 0.5em;
+  background: color-mix(in srgb, #3b82f6 60%, transparent);
+  border-radius: 1px;
+}
+.strip {
+  display: block;
+  width: 240px;
+}
+.strip line {
+  stroke: color-mix(in srgb, currentColor 35%, transparent);
+  stroke-width: 2;
+}
+.strip circle {
+  stroke-width: 2;
+  cursor: pointer;
+}
+/* A long selection wraps instead of widening the page */
+.row > code {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
