@@ -6,6 +6,7 @@ import { AnchorTooltip, Tooltip, TooltipGroup, pointAt } from 'tk-tooltip'
 import 'tk-tooltip/style.css'
 import './demo.css'
 import { Catalogs } from './catalog.js'
+import { Replay } from './replay.js'
 import { Toggles } from './toggles.js'
 
 type Station = 'nwk' | 'hrs' | 'jsq' | 'grv' | 'hob' | 'wtc' | 'chr' | '33s'
@@ -287,6 +288,7 @@ function App() {
         <a href="#tk-toggle"><code>tk-toggle</code></a>
         <a href="#tk-catalog"><code>tk-catalog</code></a>
         <a href="#tk-multi-select"><code>tk-multi-select</code></a>
+        <a href="#tk-replay"><code>tk-replay</code></a>
       </p>
       <h1 id="tk-tooltip"><code>tk-tooltip</code></h1>
       <Tooltips />
@@ -370,6 +372,8 @@ function App() {
         items={STATIONS}
         groupSections={[{ heading: 'Lines', groups: LINES }]}
       />
+      <h1 id="tk-replay"><code>tk-replay</code></h1>
+      <Replay />
     </main>
   )
 }

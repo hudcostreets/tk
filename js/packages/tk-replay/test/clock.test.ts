@@ -1,0 +1,50 @@
+// @vitest-environment happy-dom
+import { act, cleanup, renderHook } from '@testing-library/react'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { advance, useReplayClock, type ReplayClock } from '../src/index.js'
+
+describe('advance', () => {
+  const gaps = (t: number) => t < 10 ? t : t < 100 ? 100 : t < 200 ? t : null
+  it('steps by wall-clock time times rate, skips gaps, and ends', () => {
+    expect([advance(0, 16, 60), advance(8, 50, 60, gaps), advance(150, 16, 60, gaps), advance(199.5, 16, 60, gaps)]).toEqual([0.96, 100, 150.96, null])
+  })
+  it('counts at most 100 ms a frame, after a tab was in the background', () => {
+    expect(advance(0, 30_000, 60)).toBe(6)
+  })
+})
+
+describe('useReplayClock', () => {
+  beforeEach(() => { vi.useFakeTimers({ toFake: ['requestAnimationFrame', 'cancelAnimationFrame', 'performance'] }) })
+  afterEach(() => {
+    cleanup()
+    vi.useRealTimers()
+  })
+  /** Frames are 16 ms apart under fake timers */
+  const frames = (n: number) => act(() => { vi.advanceTimersByTime(16 * n) })
+  const clock = (o: Partial<ReplayClock>) => renderHook((p: ReplayClock) => useReplayClock(p), { initialProps: { start: 0, rate: 1000, playing: true, ...o } })
+
+  it('plays, waits while not ready, and stops at the end', () => {
+    const onEnd = vi.fn()
+    const { result, rerender } = clock({ next: t => t <= 64 ? t : null, onEnd })
+    const t = () => Math.round(result.current[0])
+    frames(2)
+    const played = t()
+    rerender({ start: 0, rate: 1000, playing: true, ready: false, next: t => t <= 64 ? t : null, onEnd })
+    frames(3)
+    const waited = t()
+    rerender({ start: 0, rate: 1000, playing: true, next: t => t <= 64 ? t : null, onEnd })
+    frames(10)
+    expect([played, waited, t(), onEnd.mock.calls.length]).toEqual([32, 32, 64, 1])
+  })
+  it('loops', () => {
+    const { result } = clock({ next: t => t <= 40 ? t : null, loop: 0 })
+    frames(3)
+    expect(Math.round(result.current[0])).toBe(0)
+  })
+  it('steps on from a seek', () => {
+    const { result } = clock({})
+    act(() => result.current[1](500))
+    frames(1)
+    expect(Math.round(result.current[0])).toBe(516)
+  })
+})

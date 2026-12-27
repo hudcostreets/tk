@@ -127,3 +127,11 @@ p {
   min-width: 0;
   overflow-wrap: anywhere;
 }
+.replay {
+  position: relative;
+  height: 22rem;
+  margin-top: 0.5rem;
+  border: 1px solid color-mix(in srgb, CanvasText 20%, transparent);
+  border-radius: 4px;
+  overflow: hidden;
+}

@@ -1,6 +1,18 @@
 # `tk-replay`: animated vehicles on a map, for njt's replay and ctbk's ride animation
 
-**Status:** proposal, 2026-12-27, from njt's session. Paths are in `~/c/hccs/{njt,ctbk}`; ctbk was surveyed at `904a5675`, njt is at `7e62da8`. Re-check both before lifting anything: other sessions are active there.
+**Status:** built 2026-12-27 ([README](../../js/packages/tk-replay/README.md)), lifted from njt at `4694e31` and ctbk at `904a5675`. Proposed the same day by njt's session. Adoption specs go to njt, then ctbk.
+
+## As built, against the sketch below
+
+- **`Heads`** are `{ count, paths, vertices, positions }`: njt's `tracks` and `points`, renamed for rides as well as buses. `Paths.vehicles` is optional, and `hold`'s next-trip rule uses it.
+- **`replayLayers`** takes `outline: { color, width }` rather than a bare color, and `ids: { trails, heads }`, since njt tells picks apart by layer id ('buses', 'path-trains') and adds its own layer above. A heads pick's `index` indexes `heads.paths`, as njt's picking needs.
+- **`useReplayClock`** takes `start` and returns `[t, seek]`. It steps from a ref, so a seek and the end are seen within the same frame. `advance` defaults `next` to identity.
+- **Movie seek** is `useMovieSeek({ on, setT, ready, map, timeoutMs })` → `{ seek, onFrame }`, not `movieSeek({ name, … })`.
+  - The site reports the moment each deck frame shows, `onFrame(t)`, from `onAfterRender`. tk-replay can't tell from render order alone: njt sets its layers in an effect and ctbk during render, so the same check would race in one or the other.
+  - The map stage waits for `idle` with tiles loaded, as ctbk's does.
+  - The site puts `seek` on `window` itself, as `__replay` or `__tl`, by time or frame index. `stage()` is ctbk's `captureStage`, exported for a site's own steps.
+- **Varints**: not yet, per Order 3.
+- **Demo**: `js/demo#tk-replay`, made-up vehicles on a square street grid with play and pause, a time slider, the vehicle count, rate, trail, `hold`, and click-to-pick (which hides the other trails through `pathColors` alpha). Checked in Chrome: 61 fps with 279 vehicles, and `hold` keeps quiet ones on (at 58:20, 6 on the map becomes 12).
 
 ## Why
 

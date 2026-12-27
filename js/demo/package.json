@@ -9,10 +9,14 @@
     "clean": "rm -rf node_modules/.vite dist"
   },
   "dependencies": {
+    "@deck.gl/core": "~9.4.2",
+    "@deck.gl/geo-layers": "~9.4.2",
+    "@deck.gl/layers": "~9.4.2",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "tk-catalog": "workspace:*",
     "tk-multi-select": "workspace:*",
+    "tk-replay": "workspace:*",
     "tk-toggle": "workspace:*",
     "tk-tooltip": "workspace:*"
   },

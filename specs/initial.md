@@ -131,7 +131,7 @@ Take one package through to a consumer pinning it before starting the next. Each
 5. **crashes:** `alerts`, for `njsp-snapshot`'s three problem alerts, which never say when they're over (crashes' `specs/tk-alerts.md`, 2026-12-27). No `clock` (above).
 6. **`tk-og`.** Drawing and serving built (below). Its card store, in R2 so a card is drawn once globally rather than once per colo, waits on crashes' bucket decision (its notebook, #18d).
 7. **`tk-catalog`:** published 2026-12-27, ahead of `tk-toggle`'s adoptions since it's small. njt first, then path, which gets its first Data page.
-8. **`tk-replay`:** animated vehicles on a map, for njt's replay and live map and ctbk's ride animation. Proposed by njt's session, approved by Ryan 2026-12-27 to follow `tk-og`: [`replay.md`](replay.md). njt first, then ctbk.
+8. **`tk-replay`:** animated vehicles on a map, for njt's replay and live map and ctbk's ride animation. Proposed by njt's session, approved by Ryan 2026-12-27 to follow `tk-og`, built the same day (below; [`done/replay.md`](done/replay.md)). njt first, then ctbk. The varint primitives wait until both have adopted the rest.
 
 ## Built so far
 
@@ -182,6 +182,13 @@ Take one package through to a consumer pinning it before starting the next. Each
   - **One `niceTicks`** for disky's ticks inside a range (steps including 2.5) and path's and crashes' axes from 0 that end on a tick past the top, whole numbers only (`cover`, `minStep`). Against both on 200,000 random ranges it matches path's everywhere and disky's on every range wider than 0.001; on finer ones disky's rounding to 6 decimals gave ticks like `0.000087` for `0.0000875`, and tk-og rounds to the step instead.
   - **`serveCard`**: the three sites' `serve.ts`, with `version` the data's where a site has one, not only the deploy's, and the static card for a URL that names no card as well as for failures.
   - **Left in the sites:** cards, frames, palettes, legends, and chart layouts.
+- `tk-replay` ([README](../js/packages/tk-replay/README.md)), from njt's `/replay` and live map, and ctbk's ride animation. What changed on the way:
+  - **`Heads` name paths and vertices**, not njt's tracks and points, and `vehicles` is optional: without it every path is its own vehicle for `hold`.
+  - **The layers take ids** (`'trails'` and `'heads'` by default), since njt tells picks apart by layer id and draws PATH trains in its own layer above.
+  - **The trails' binary data is made once** per `paths` and `pathColors` pair, rather than kept in each site's `useMemo`.
+  - **The clock** (`advance` and `useReplayClock`) has njt's 100 ms clamp after a background tab, which ctbk lacked, and ctbk's looping; `next` covers njt's skipping of uncaptured time.
+  - **Movie seek** has ctbk's stages, each with a timeout that says which hung and why, and njt's seeking by time rather than frame index. The site reports which moment each deck frame shows (`onFrame(t)`), rather than tk-replay guessing from render order, which differs between njt (layers set in an effect) and ctbk (set during render). The site puts `seek` on `window` itself, in its recorder's shape.
+  - **Left in the sites:** building paths, speeds and their colors, cards, timelines, URL params, and the map.
 
 Before a package here depends on another: on `dist`, such a dependency names the branch, not a SHA (as in pyrmts). Pinning one package doesn't pin its sibling; only the consumer's lockfile does. No package needs one yet: `tk-multi-select` and `tk-toggle` take the tooltip as a prop. A fix isn't simple, either: a `dist` commit can't name its own SHA, and pinning the sibling at an earlier commit gives consumers a second copy of it unless they pin that commit too. A peer dependency, pinned by the consumer, is the likelier answer.
 
