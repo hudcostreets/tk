@@ -33,7 +33,9 @@ Built packages are on the [`dist`] branch. Pin one by commit, in `package.json`:
 
 Each [CI run] that changes a package prints the line to copy. Pin every tk package at the same commit.
 
-To pin or repin, edit `package.json` and run `pnpm install`: `pnpm add <url>` can re-resolve unrelated packages in the lockfile. After repinning, delete `node_modules/.vite` and restart the dev server, since Vite keeps serving its pre-bundle of the previous version.
+To pin or repin, edit `package.json` and run `pnpm install`: `pnpm add <url>` can re-resolve unrelated packages in the lockfile.
+
+**After repinning, restart the dev server with `--force`** (or delete `node_modules/.vite` first). Vite keeps serving its pre-bundle of the previous version, so the page runs old code while `tsc`, which reads `node_modules`, passes. hbt, njt and ctbk each hit this; ctbk's page threw on `useReplayClock`'s new third value.
 
 ## Developing
 
