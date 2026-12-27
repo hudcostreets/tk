@@ -36,6 +36,16 @@ describe('useReplayClock', () => {
     frames(10)
     expect([played, waited, t(), onEnd.mock.calls.length]).toEqual([32, 32, 64, 1])
   })
+  it('asks a `ready` function at each frame, and steps on from where it waited', () => {
+    let loaded = 32
+    const { result } = clock({ ready: t => t <= loaded })
+    const t = () => Math.round(result.current[0])
+    frames(5)
+    const waited = t()
+    loaded = 1000
+    frames(2)
+    expect([waited, t()]).toEqual([48, 80])
+  })
   it('loops', () => {
     const { result } = clock({ next: t => t <= 40 ? t : null, loop: 0 })
     frames(3)

@@ -6,7 +6,7 @@
 
 - **`Heads`** are `{ count, paths, vertices, positions }`: njt's `tracks` and `points`, renamed for rides as well as buses. `Paths.vehicles` is optional, and `hold`'s next-trip rule uses it.
 - **`replayLayers`** takes `outline: { color, width }` rather than a bare color, and `ids: { trails, heads }`, since njt tells picks apart by layer id ('buses', 'path-trains') and adds its own layer above. A heads pick's `index` indexes `heads.paths`, as njt's picking needs.
-- **`useReplayClock`** takes `start` and returns `[t, seek]`. It steps from a ref, so a seek and the end are seen within the same frame. `advance` defaults `next` to identity.
+- **`useReplayClock`** takes `start` and returns `[t, seek]`. It steps from a ref, so a seek and the end are seen within the same frame. `ready` may be a function of `t`, asked at each frame: njt's readiness comes from a query on `hourOf(t)`, which can't exist before the hook returns `t`. `advance` defaults `next` to identity.
 - **Movie seek** is `useMovieSeek({ on, setT, ready, map, timeoutMs })` → `{ seek, onFrame }`, not `movieSeek({ name, … })`.
   - The site reports the moment each deck frame shows, `onFrame(t)`, from `onAfterRender`. tk-replay can't tell from render order alone: njt sets its layers in an effect and ctbk during render, so the same check would race in one or the other.
   - The map stage waits for `idle` with tiles loaded, as ctbk's does.

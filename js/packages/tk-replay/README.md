@@ -81,7 +81,7 @@ The dots' positions are copied into the layer, since the next `headsAt` rewrites
 
 `useReplayClock({ start, rate, playing, ready?, next?, loop?, onEnd? })` returns `[t, seek]`. While `playing` and `ready`, `t` advances each animation frame by `rate` seconds per second of watching.
 
-- **`ready`**: false while the data for `t` loads; the clock waits.
+- **`ready`**: false while the data for `t` loads; the clock waits. Pass a function of `t` when what's loaded depends on the time shown, as an hour's file does: it's asked at each frame, so it can read a query made from the `t` this hook returns.
 - **`next(t)`**: the time to show for `t`. Return `t`, the start of the next stretch with data (to skip a gap), or null past the end.
 - **`loop`**: where to go on from, at the end. Without it the clock stops and calls `onEnd`.
 
