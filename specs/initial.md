@@ -129,7 +129,7 @@ Take one package through to a consumer pinning it before starting the next. Each
 3. **`tk-multi-select`:** path has pinned it since 2026-12-20. Then ctbk, hbt, disky. Then **`tk-tooltip`** (published 2026-12-22) and **`tk-toggle`** (published 2026-12-23, with a site-wide icons/text setting: `specs/done/tooltip-toggle-next.md`); path has specs to adopt both.
 4. **`tk-cfw`'s `rows-read`:** published 2026-12-27, from crashes' D1 fixes. crashes swaps its own copy for it first, which runs its 35 rows-read tests against a local D1 through the shared one. Then ctbk and emoji.
 5. **crashes:** `alerts`, for `njsp-snapshot`'s three problem alerts, which never say when they're over (crashes' `specs/tk-alerts.md`, 2026-12-27). No `clock` (above).
-6. **`tk-og`.** Its card store waits on crashes' bucket decision (its notebook, #18d).
+6. **`tk-og`.** Drawing and serving built (below). Its card store, in R2 so a card is drawn once globally rather than once per colo, waits on crashes' bucket decision (its notebook, #18d).
 7. **`tk-catalog`:** published 2026-12-27, ahead of `tk-toggle`'s adoptions since it's small. njt first, then path, which gets its first Data page.
 8. **`tk-replay`:** animated vehicles on a map, for njt's replay and live map and ctbk's ride animation. Proposed by njt's session, approved by Ryan 2026-12-27 to follow `tk-og`: [`replay.md`](replay.md). njt first, then ctbk.
 
@@ -176,6 +176,12 @@ Take one package through to a consumer pinning it before starting the next. Each
   - **A peer's own data links to its row** on the peer's Data page (`<data>#<id>`); a site's own rows carry their `id` for that.
   - **`CatalogTable` is one mode's table.** The page renders the sections, so njt keeps its section ids (`rail`, not `commuter-rail`).
   - **Cards** come from a container query, not the viewport's width.
+- `tk-og` ([README](../js/packages/tk-og/README.md)), from disky's `pages-kit/src/og/` and path's and crashes' `www/worker/og/`, which began as copies of it and drifted. What changed on the way:
+  - **Widths for every character Inter has** (2,849), generated from the font files tk-og ships (`scripts/inter-widths.py`). The copies had 100 or 102 characters, and guessed the rest (disky: the average lowercase width; path and crashes: 0.7 em). A character Inter lacks gets `.notdef`'s width, the box resvg draws.
+  - **The fonts ship with it**, with the OFL, so the widths and the served files can't drift apart.
+  - **One `niceTicks`** for disky's ticks inside a range (steps including 2.5) and path's and crashes' axes from 0 that end on a tick past the top, whole numbers only (`cover`, `minStep`).
+  - **`serveCard`**: the three sites' `serve.ts`, with `version` the data's where a site has one, not only the deploy's, and the static card for a URL that names no card as well as for failures.
+  - **Left in the sites:** cards, frames, palettes, legends, and chart layouts.
 
 Before a package here depends on another: on `dist`, such a dependency names the branch, not a SHA (as in pyrmts). Pinning one package doesn't pin its sibling; only the consumer's lockfile does. No package needs one yet: `tk-multi-select` and `tk-toggle` take the tooltip as a prop. A fix isn't simple, either: a `dist` commit can't name its own SHA, and pinning the sibling at an earlier commit gives consumers a second copy of it unless they pin that commit too. A peer dependency, pinned by the consumer, is the likelier answer.
 

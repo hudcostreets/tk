@@ -6,7 +6,7 @@ Small packages for things that kept getting copied between [Hudson County Comple
 
 Each project that uses it keeps its own repo, infrastructure and credentials. This repo only holds libraries, and consumers pin them by commit.
 
-**Status:** [`tk-cfw`], [`tk-multi-select`], [`tk-tooltip`] and [`tk-toggle`] are built; `tk-og` is planned.
+**Status:** [`tk-cfw`], [`tk-multi-select`], [`tk-tooltip`], [`tk-toggle`], [`tk-catalog`] and [`tk-og`] are built; `tk-replay` is planned.
 
 ## Packages
 
@@ -16,7 +16,8 @@ Each project that uses it keeps its own repo, infrastructure and credentials. Th
 | [`tk-multi-select`] | A React dropdown of checkboxes, with groups that can overlap or nest, an "only" button per row, and a choice of what unchecking the last item does |
 | [`tk-tooltip`] | A React tooltip that also opens on keyboard focus, can be pinned open or target a table cell, and fits use-kbd's and file-tree's tooltip slots |
 | [`tk-toggle`] | A React row of buttons where exactly one is on: native radios, showing icons or text by a site-wide setting, with a tip per option |
-| `tk-og` | Planned. Drawing link-preview images in a Worker |
+| [`tk-catalog`] | One `/catalog.json` format for each site's list of its data, a validator for a peer's, and a React table showing a site's rows beside its peers', by mode |
+| [`tk-og`] | For link-preview cards drawn in a Worker: Inter's widths for fitting text, SVG pieces, axis ticks, rasterizing with resvg, and serving cards cached per version |
 
 [What's shared, what isn't, and why][plan]
 
@@ -50,6 +51,8 @@ cd demo && pnpm dev  # http://localhost:5445: each component, in each of its set
 [`tk-multi-select`]: js/packages/tk-multi-select
 [`tk-tooltip`]: js/packages/tk-tooltip
 [`tk-toggle`]: js/packages/tk-toggle
+[`tk-catalog`]: js/packages/tk-catalog
+[`tk-og`]: js/packages/tk-og
 [plan]: specs/initial.md
 [`dist`]: https://github.com/hudcostreets/tk/tree/dist
 [CI run]: https://github.com/hudcostreets/tk/actions/workflows/ci.yml
