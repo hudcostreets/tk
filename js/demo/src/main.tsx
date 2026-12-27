@@ -37,7 +37,7 @@ const DAYS: Item<Day>[] = [
   { value: 'sun', label: 'Sunday', color: '#d9763a' },
   { value: 'hol', label: 'Holiday', color: '#9a6fd1', tip: 'A tip: any React content' },
 ]
-const WEEKEND: Group<Day> = { label: 'Weekend', values: ['sat', 'sun'], color: '#e3a33b' }
+const WEEKEND: Group<Day> = { label: 'Weekend', values: ['sat', 'sun'], color: '#e3a33b', tip: 'Saturday and Sunday: a group can have a tip too' }
 
 type Note = 'a' | 'b' | 'c'
 const NOTES: Item<Note>[] = [

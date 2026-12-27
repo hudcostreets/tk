@@ -26,7 +26,7 @@ import 'tk-multi-select/style.css'
 | `label` | Plural noun: "All Stations", "3 Stations" |
 | `empty` | What unchecking the last checked item does: `'all'` (default) checks them all again, `'default'` checks `defaults`, `'lock'` won't uncheck it, `'allow'` leaves none. An empty `selected` shows as all (as `defaults` under `'default'`, as none under `'allow'`) |
 | `defaults` | The app's default selection (default: all). The button looks filtered only when the selection differs from it: pass `[]` for an exclusion list |
-| `groupSections` | `{ heading?, groups }[]`, above the items. A group is `{ label, values, color? }`; its checkbox shows "some" when partly selected |
+| `groupSections` | `{ heading?, groups }[]`, above the items. A group is `{ label, values, color?, tip? }`; its checkbox shows "some" when partly selected |
 | `nestedGroups` | Groups shown among the items, each where its first member would be, with its members indented under it |
 | `summary` | The button's text, when it returns one. Default: "All …", "No …", the one item's label, or a count |
 | `renderItem` | `({ item, checked, defaultNode }) => …`: draws an item row's label part, e.g. an icon or a sparkline. Return `defaultNode` (the label, then `detail`) to keep the stock row. The checkbox, "only", and the row's hit area stay |
@@ -34,7 +34,8 @@ import 'tk-multi-select/style.css'
 | `header`, `footer` | Inside the list, above the rows (and the search box) and below them: a map, a "Reset" link, a note. The selection rules below are exported, so a map in `header` can select with them and call `onChange` |
 | `inline` | The list in place, in a `<fieldset>`: no button or portal, the same rows, rules and keyboard. `legend` names it (default: `label`). `className` goes on the fieldset |
 | `renderLink` | Draws an item's `href` (to use the app's router). Default: `<a>↗</a>` |
-| `Tip` | A tooltip component, `({ content, children }) => …`, for items' `tip`s |
+| `Tip` | A tooltip component, `({ content, children }) => …`, for items' and groups' `tip`s |
+| `onOpenChange` | Called with `true` when the dropdown opens and `false` when it closes: e.g. to load what its rows show (counts) on first open |
 | `disabled` | `true`, or why it's disabled. A string is its tip (through `Tip`, else `title`), and describes it to screen readers (`aria-describedby`); the button stays focusable (`aria-disabled`), so keyboard users reach it. In place, the fieldset is disabled, with the same tip and description |
 | `placement`, `className` | `className` goes on the button |
 | `panelProps` | Attributes for the list, which is in a portal under `<body>`: e.g. `{ 'data-keep-pin': '' }`, for an app's click-outside handler to recognize. `className` adds to `tk-ms-panel` |

@@ -56,6 +56,8 @@ export interface Group<T extends string> {
   values: readonly T[]
   /** A swatch, and the row's accent while the whole group is selected. */
   color?: string
+  /** Shown by `Tip`, around the row's label: e.g. the group's members. */
+  tip?: ReactNode
 }
 
 /** Groups listed above the items. */
@@ -111,6 +113,8 @@ export interface MultiSelectProps<T extends string> {
   renderLink?: (item: Item<T>) => ReactNode
   /** Renders items' `tip`s. */
   Tip?: ComponentType<TipProps>
+  /** Called when the dropdown opens or closes: e.g. to load what its rows show on first open. */
+  onOpenChange?: (open: boolean) => void
   /** Default `'bottom-start'`; the list flips when there's no room. */
   placement?: Placement
   /** On the button, or on the inline list's `<fieldset>`. The dropdown's list is `.tk-ms-panel`, in a portal. */
@@ -208,6 +212,7 @@ export function MultiSelect<T extends string>({
   footer,
   renderLink = item => <a className="tk-ms-link" href={item.href} aria-label={`Open ${item.label ?? item.value}`}>↗</a>,
   Tip,
+  onOpenChange,
   placement = 'bottom-start',
   className,
   panelProps: { className: panelClass, style: panelStyle, ...panelRest } = {},
@@ -224,6 +229,7 @@ export function MultiSelect<T extends string>({
     onOpenChange(next) {
       setOpen(next)
       if (!next) setQuery('')
+      onOpenChange?.(next)
     },
     placement,
     middleware: [
@@ -276,6 +282,7 @@ export function MultiSelect<T extends string>({
   const groupRow = (g: Group<T>) => row(`group:${g.label}`, g.label, g.values, {
     color: g.color,
     active: check(selected, g.values) === 'on',
+    tip: g.tip,
   })
   const itemRow = (item: Item<T>, nested = false) => {
     const name = item.label ?? item.value

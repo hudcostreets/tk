@@ -209,10 +209,26 @@ describe('MultiSelect', () => {
     expect(screen.getAllByRole('link').map(a => [a.textContent, a.getAttribute('href')])).toEqual([['page', '#wed']])
   })
 
-  it("wraps items' labels in `Tip`, if they have a `tip`", async () => {
+  it("wraps items' and groups' labels in `Tip`, if they have a `tip`", async () => {
     const Tip = ({ content, children }: TipProps) => <span data-tip={String(content)}>{children}</span>
-    await open(<Days Tip={Tip} items={ITEMS.map(i => i.value === 'hol' ? { ...i, tip: 'A tip' } : i)} />)
-    expect([...document.querySelectorAll('[data-tip]')].map(t => [t.getAttribute('data-tip'), t.textContent])).toEqual([['A tip', 'Holiday']])
+    await open(<Days
+      Tip={Tip}
+      items={ITEMS.map(i => i.value === 'hol' ? { ...i, tip: 'A tip' } : i)}
+      groupSections={[{ groups: [{ label: 'Weekdays', values: ['mon', 'tue', 'wed'], tip: 'Monday to Wednesday' }] }]}
+    />)
+    expect([...document.querySelectorAll('[data-tip]')].map(t => [t.getAttribute('data-tip'), t.textContent])).toEqual([
+      ['Monday to Wednesday', 'Weekdays'],
+      ['A tip', 'Holiday'],
+    ])
+  })
+
+  it('tells `onOpenChange` when it opens and closes', async () => {
+    const calls: boolean[] = []
+    const user = await open(<Days onOpenChange={open => calls.push(open)} />)
+    await user.keyboard('{Escape}')
+    await user.click(button())
+    await user.click(screen.getByRole('status'))
+    expect(calls).toEqual([true, false, true, false])
   })
 })
 
