@@ -86,8 +86,10 @@ export const DEFAULT_ROWS_BUDGET = 50_000;
 function meter(env, ctx, bindings) {
     const rows = new RowsRead();
     const metered = { ...env };
+    // A binding the env lacks (an optional one) is left out
     for (const name of bindings)
-        metered[name] = rows.wrap(env[name]);
+        if (env[name])
+            metered[name] = rows.wrap(env[name]);
     const pending = [];
     const waits = (c) => typeof c?.waitUntil === 'function';
     const context = waits(ctx)

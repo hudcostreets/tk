@@ -58,7 +58,7 @@ export type OverBudget = {
     cron: string;
 });
 export interface MeterOptions<E, K> {
-    /** The env's D1 bindings to count. */
+    /** The env's D1 bindings to count. One the env lacks is skipped. */
     bindings: readonly (keyof E & string)[];
     /** Rows a run may read: one number, or per run (by request URL, or by cron). 50,000 by default. */
     budget?: number | ((key: K) => number);

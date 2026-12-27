@@ -119,7 +119,7 @@ export type OverBudget = {
 } & ({ path: string; search: string } | { cron: string })
 
 export interface MeterOptions<E, K> {
-  /** The env's D1 bindings to count. */
+  /** The env's D1 bindings to count. One the env lacks is skipped. */
   bindings: readonly (keyof E & string)[]
   /** Rows a run may read: one number, or per run (by request URL, or by cron). 50,000 by default. */
   budget?: number | ((key: K) => number)
@@ -141,7 +141,8 @@ interface WaitUntil {
 function meter<E extends object, C>(env: E, ctx: C | undefined, bindings: readonly (keyof E & string)[]) {
   const rows = new RowsRead()
   const metered = { ...env }
-  for (const name of bindings) metered[name] = rows.wrap(env[name] as D1Like) as E[typeof name]
+  // A binding the env lacks (an optional one) is left out
+  for (const name of bindings) if (env[name]) metered[name] = rows.wrap(env[name] as unknown as D1Like) as E[typeof name]
   const pending: Promise<unknown>[] = []
   const waits = (c: unknown): c is WaitUntil => typeof (c as WaitUntil | undefined)?.waitUntil === 'function'
   const context = waits(ctx)
