@@ -27,13 +27,23 @@ window.__movie = {
 In React, `useMoviePage(page | null)` (from `tk-movie/react`) puts it there. Elsewhere, `exposeMovie(page)` does, and returns a function that takes it off.
 
 - **The page owns the plan.** It reads the range, length and fps from its own URL, e.g. ctbk's `clip=FROM-TO&mlen=30&cfps=30`. A URL is then the whole movie: the server queue stores it, and any exporter gets the same frames from it.
+- **Expose it once the plan is final.** Exporters read `frames` and `fps` once, before recording. ctbk's `len` sets the speed only after a data load, so its page, exposed at mount, said 5,400 frames and then 1,800. Pass `null` to `useMoviePage` until both are final. `tk-movie-render` reads them again after seeking frame 0, and fails if they changed.
 - **`seek(i)` takes a frame index.** A page that seeks by time (tk-replay's `useMovieSeek`) maps `i` with `movieTimes(from, to, seconds, fps)`, which gives one moment per frame from `from`, as njt's `movie.mjs` does. `seek` resolves once the frame is fully drawn: its data, deck's layers, and the map's tiles.
 - **`draw(ctx)`** paints the frame shown onto a 2D context the video's size. A screenshot sees the page's HTML (the clock, key and map credits), but a canvas recording doesn't.
-  - `paintDom(ctx, root)` paints an element's subtree where the browser laid it out: backgrounds with their corner radius, canvases, and text, word by word. It's from njt. It skips borders, shadows, images, transforms and z-index.
+  - `paintDom(ctx, root)` paints an element's subtree where the browser laid it out:
+    - canvases;
+    - backgrounds, with their corner radius, and linear gradients (a color key);
+    - text, word by word (tabular numbers character by character, since a canvas has none);
+    - inline SVG (a sparkline, a clock face): shapes with their fill, stroke, caps, joins and dashes, non-scaling strokes, and `<text>` at its `x` and `y` with its anchor and baseline;
+    - opacity, multiplied down the tree.
+
+    It skips borders, shadows, images, filters, transforms on HTML, z-index (it paints in document order), radial gradients, and SVG's `<use>`, `<image>`, gradients, clip paths and `<tspan>` positions. It's njt's, with ctbk's SVG, gradients and opacity. On the demo's movie page, its frames differ from screenshots by anti-aliasing, and by the glyphs of tabular figures: a canvas can't pick them, so a `1` looks different in some fonts.
   - `drawCanvases(ctx, [mapCanvas, deckCanvas])` draws canvases alone, each over the whole frame.
   - Draw after a seek: deck's canvas is 300×150 until its first draw.
 - **Pixels.** A WebGL canvas keeps its pixels for `drawImage` only with `preserveDrawingBuffer`. Deck's does by default (luma.gl). MapLibre's needs `canvasContextAttributes: { preserveDrawingBuffer: true }`, in movie mode at least.
 - **Exporters differ in what they see.** A screenshot (`tk-movie-render`) shows everything the page shows; `draw` shows only what it paints. So check a page's movie mode in both.
+  - **Behind the root:** `paintDom` paints `root` and what's in it, not the body's background behind it. Give `root` a background, or that part of the frame is black.
+  - **Backdrop filters:** a canvas can't blur what's behind a box. Turn `backdrop-filter` off in movie mode, so that frames match screenshots: ctbk's `.movieHeader { backdrop-filter: none }`.
   - **Hidden controls:** a rule that hides a map control in movie mode can lose to the map library's own, more specific rule. njt's `.movie .maplibregl-ctrl-attrib-button { display: none }` lost to MapLibre's `.maplibregl-ctrl-attrib.maplibregl-compact .maplibregl-ctrl-attrib-button`. The (i) then covered "OpenStreetMap" in screenshots, while `paintDom`, which skips background images, drew frames without it. Match the library's selector, or turn the control off in movie mode (MapLibre's `attributionControl: { compact: false }`).
 - **`px`:** in movie mode, a page should take its canvases' pixel ratio from `px` (MapLibre's `pixelRatio`, deck's `useDevicePixels`), so an iframe recording gets canvases at exactly the video's size on any screen.
 
@@ -57,6 +67,7 @@ saveMovie(video, 'rush-hour')    // or show `video.blob` in a <video> first
 - **`canRecord(width, height)`** says whether this browser can encode that size, to show a Record button only where it works.
 - **`recordMovie({ times, seek, draw, width, height, fps, … })`** is the general form: any list of seek targets, and a `draw(ctx, t, frame)` of your own.
 - **Speed:** the demo's movie page records 150 frames at 1280×720 in under 4 s in Chrome.
+- **Size:** `quality` is `'high'` by default. The browser's encoder takes more bytes than x264 for the same frames: on ctbk's page, 60 frames at 480×600 came to 3.4 MB, and `tk-movie-render`'s x264 (CRF 20) to 1.9 MB. Where the encoder works by bitrate, `'medium'` is about half the bitrate of `'high'`.
 
 ## `tk-movie-render`
 
@@ -64,7 +75,7 @@ saveMovie(video, 'rush-hour')    // or show `video.blob` in a <video> first
 tk-movie-render [-w 1080] [-h 1080] [-s SCALE] [-f FRAMES] [-g] [-c CHANNEL] [-t TIMEOUT_MS] URL OUT.mp4|DIR
 ```
 
-`--help` lists the options. It opens the page at `w/s × h/s` CSS pixels, with `deviceScaleFactor: s`, and waits for `window.__movie`. Then, for each frame, it seeks and screenshots. The JPEGs go to ffmpeg (libx264, CRF 20, yuv420p, faststart); given a directory instead, it writes PNGs (`0000.png`, …), which are byte for byte the same from run to run, for comparing two builds.
+`--help` lists the options. It opens the page at `w/s × h/s` CSS pixels, with `deviceScaleFactor: s`, and waits for `window.__movie`. Then, for each frame, it seeks and screenshots. The JPEGs go to ffmpeg (libx264, CRF 20, yuv420p, faststart), converted from the JPEGs' full range to the usual limited range, which players expect; given a directory instead, it writes PNGs (`0000.png`, …), which are byte for byte the same from run to run, for comparing two builds.
 
 - **Progress:** it prints `frame i/n` to stderr, and writes the plan to `OUT.mp4.json` (or `DIR/movie.json`).
 - **`-f`:** the frames the page should have; anything else is an error.
@@ -100,7 +111,7 @@ return await route(request) ?? env.ASSETS.fetch(request)
 
 ## Where it came from
 
-The hosted job API is ctbk's (`www/server/movie-jobs.ts`, `movie-store.ts`, `batch-renderer.ts`), generalized for any site. `tk-movie-render` is njt's `scripts/movie.mjs` with ctbk's SwiftShader setup, and `paintDom` is njt's. See [`specs/movies.md`](../../../specs/movies.md).
+The hosted job API is ctbk's (`www/server/movie-jobs.ts`, `movie-store.ts`, `batch-renderer.ts`), generalized for any site. `tk-movie-render` is njt's `scripts/movie.mjs` with ctbk's SwiftShader setup. `paintDom` is njt's, with ctbk's SVG, gradients and opacity (`www/src/lib/paintPage.ts`). See [`specs/movies.md`](../../../specs/movies.md).
 
 [ops]: https://github.com/hudcostreets/ops
 [mediabunny]: https://mediabunny.dev

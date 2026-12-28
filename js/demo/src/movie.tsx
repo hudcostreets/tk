@@ -19,6 +19,9 @@ const fps = Number(params.get('cfps') ?? 30)
 const times = movieTimes(from, to, Number(params.get('mlen') ?? 5), fps)
 const px = params.has('px') ? Number(params.get('px')) : undefined
 const count = Number(params.get('n') ?? 60)
+// Points on the sparkline of vehicles on the map
+const SPARK = 60
+const { cos, max, PI, sin } = Math
 
 function Movie() {
   const root = useRef<HTMLDivElement>(null)
@@ -64,6 +67,10 @@ function Movie() {
     return colors
   }, [paths, owners])
   const at = useMemo(() => heads.current = headsAt(paths, t, heads.current), [paths, t])
+  const counts = useMemo(() => Array.from({ length: SPARK + 1 }, (_, i) => headsAt(paths, from + (to - from) * i / SPARK).count), [paths])
+  const peak = max(...counts, 1)
+  const cursor = 100 * (t - from) / (to - from)
+  const hand = 2 * PI * t / 3600
   useEffect(() => {
     const headColors = new Uint8Array(4 * at.count)
     for (let i = 0; i < at.count; i++) headColors.set([...COLORS[owners[at.paths[i]!]! % COLORS.length]!, 255], 4 * i)
@@ -79,9 +86,23 @@ function Movie() {
   return (
     <div ref={root} className="movie">
       <div ref={container} className="movie-map" />
+      {/* SVG, a gradient and opacity, for `paintDom` to match */}
       <div className="movie-clock">
-        <b>{clockText(t)}</b>
+        <div className="movie-time">
+          <svg className="movie-dial" viewBox="-10 -10 20 20">
+            <circle r="9" />
+            <line x2={7 * sin(hand)} y2={-7 * cos(hand)} />
+          </svg>
+          <b>{clockText(t)}</b>
+        </div>
         <span>{at.count} on the map</span>
+        <svg className="movie-spark" viewBox="0 0 100 20">
+          <polyline points={counts.map((c, i) => `${i * 100 / SPARK},${20 - 14 * c / peak}`).join(' ')} />
+          <line x1={cursor} x2={cursor} y1="0" y2="20" />
+          <text x="100" y="0" textAnchor="end" dominantBaseline="hanging">peak {peak}</text>
+        </svg>
+        <div className="movie-ramp" />
+        <div className="movie-ramp-labels"><span>trail: older</span><span>newer</span></div>
       </div>
       <div className="movie-credit">Made-up vehicles, tk demo</div>
     </div>

@@ -9,6 +9,8 @@ body {
   position: fixed;
   inset: 0;
   overflow: hidden;
+  /* `draw` paints this and what's in it, not the body behind it */
+  background: #111;
 }
 .movie-map {
   position: absolute;
@@ -30,10 +32,61 @@ body {
   font-size: 32px;
   font-variant-numeric: tabular-nums;
 }
+.movie-time {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.movie-dial {
+  width: 36px;
+  height: 36px;
+}
+.movie-dial circle {
+  fill: none;
+  stroke: #eee;
+  stroke-width: 1.5;
+}
+.movie-dial line {
+  stroke: #f7b731;
+  stroke-width: 2;
+  stroke-linecap: round;
+}
+.movie-spark {
+  width: 160px;
+  height: 32px;
+}
+.movie-spark polyline {
+  fill: none;
+  stroke: #4ecdc4;
+  stroke-width: 1.5;
+  vector-effect: non-scaling-stroke;
+}
+.movie-spark line {
+  stroke: #eee;
+  stroke-width: 1;
+  vector-effect: non-scaling-stroke;
+}
+.movie-spark text {
+  fill: #aaa;
+  font-size: 5px;
+}
+.movie-ramp {
+  height: 6px;
+  margin-top: 4px;
+  border-radius: 3px;
+  background: linear-gradient(to right, rgba(78, 205, 196, 0), #4ecdc4);
+}
+.movie-ramp-labels {
+  display: flex;
+  justify-content: space-between;
+  font-size: 11px;
+  color: #aaa;
+}
 .movie-credit {
   position: absolute;
   right: 12px;
   bottom: 8px;
   font-size: 11px;
-  color: #aaa;
+  color: #eee;
+  opacity: 0.6;
 }

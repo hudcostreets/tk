@@ -127,9 +127,16 @@ export async function renderMovie(o: RenderOptions): Promise<RenderedMovie> {
     page.on('pageerror', e => console.error(`Page error: ${e.message}`))
     await page.goto(o.url)
     await page.waitForFunction(() => window.__movie, null, { timeout: o.timeoutMs })
-    const { frames, fps } = await page.evaluate(() => ({ frames: window.__movie!.frames, fps: window.__movie!.fps }))
+    const plan = () => page.evaluate(() => ({ frames: window.__movie!.frames, fps: window.__movie!.fps }))
+    const { frames, fps } = await plan()
     if (!Number.isInteger(frames) || frames < 1 || !(fps > 0)) throw new Error(`The page's movie has ${frames} frames at ${fps} fps`)
     if (o.frames !== undefined && frames !== o.frames) throw new Error(`The page's movie has ${frames} frames, not ${o.frames}`)
+    // Frame 0 waits for the page's data. A plan that changes then (a length that depends on the data) would be recorded wrong
+    await page.evaluate(() => (window.__movie as MoviePage).seek(0))
+    const after = await plan()
+    if (after.frames !== frames || after.fps !== fps) {
+      throw new Error(`The page's movie went from ${frames} frames at ${fps} fps to ${after.frames} at ${after.fps} on its first seek: expose \`__movie\` once they're final`)
+    }
 
     // One frame per call, once the page says it's drawn
     async function* shots(type: 'jpeg' | 'png') {
@@ -143,6 +150,8 @@ export async function renderMovie(o: RenderOptions): Promise<RenderedMovie> {
       await mkdir(dirname(o.output), { recursive: true })
       const ffmpeg = spawn('ffmpeg', [
         '-y', '-loglevel', 'error', '-f', 'image2pipe', '-framerate', `${fps}`, '-i', '-',
+        // Chrome's JPEGs are full range, which ffmpeg would otherwise carry through (yuvj420p): convert to the usual, limited
+        '-vf', 'scale=out_range=tv',
         '-c:v', 'libx264', '-crf', '20', '-preset', 'slow', '-pix_fmt', 'yuv420p', '-movflags', '+faststart', o.output,
       ], { stdio: ['pipe', 'inherit', 'inherit'] })
       const done = once(ffmpeg, 'close')
