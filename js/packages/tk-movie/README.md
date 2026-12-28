@@ -64,6 +64,7 @@ saveMovie(video, 'rush-hour')    // or show `video.blob` in a <video> first
 
 - **The iframe:** show it scaled down (`transform: scale(…)` leaves its layout and canvases alone), and keep it visible. A hidden iframe's animation frames may be throttled, and then every seek stalls.
 - **The output:** an MP4 (H.264) where the browser encodes it, else a WebM (VP9, AV1 or VP8).
+- **A preview:** a `<video>` of `URL.createObjectURL(video.blob)` has its own Download, which names the file after the object URL (`<uuid>.mp4`), as ctbk found. Give it `controlsList="nodownload"`, and save with `saveMovie` or a link with a `download` name.
 - **`canRecord(width, height)`** says whether this browser can encode that size, to show a Record button only where it works.
 - **`recordMovie({ times, seek, draw, width, height, fps, … })`** is the general form: any list of seek targets, and a `draw(ctx, t, frame)` of your own.
 - **Speed:** the demo's movie page records 150 frames at 1280×720 in under 4 s in Chrome.

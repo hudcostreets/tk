@@ -201,7 +201,8 @@ function Recorded({ result, name }: { result: Result, name: string }) {
   if ('error' in result) return <span role="alert">Couldn&rsquo;t record: {result.error}</span>
   const { movie, url, ms } = result
   return <>
-    <video src={url} controls muted width={320} />
+    {/* The video's own Download names the file after its object URL: the Save link names it */}
+    <video src={url} controls controlsList="nodownload" muted width={320} />
     <span>
       {movie.width}×{movie.height}, {movie.frames} frames ({movie.codec}), {(movie.blob.size / 1e6).toFixed(1)} MB, made in {(ms / 1000).toFixed(1)} s.{' '}
       <a href={url} download={`${name}${movie.extension}`}>Save</a>
