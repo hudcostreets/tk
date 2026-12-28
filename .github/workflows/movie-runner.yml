@@ -1,0 +1,60 @@
+name: Movie runner
+# Builds tk's movie runner image (`movie/runner`), checks that it renders a movie, and pushes it to
+# `ghcr.io/hudcostreets/tk-movie-runner:<sha8>`. A site's `MovieService` pins it by digest (the summary prints it).
+on:
+  push:
+    branches: [main]
+    paths:
+      - movie/runner/**
+      - js/packages/tk-movie/**
+      - js/pnpm-lock.yaml
+      - .github/workflows/movie-runner.yml
+  workflow_dispatch:
+
+jobs:
+  image:
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      packages: write
+    concurrency: movie-runner-${{ github.sha }}
+    env:
+      IMAGE: ghcr.io/${{ github.repository_owner }}/tk-movie-runner
+    steps:
+      - uses: actions/checkout@v5
+      - name: Build
+        run: |
+          set -euo pipefail
+          playwright=$(sed -nE 's/^  playwright-core@([0-9.]+):$/\1/p' js/pnpm-lock.yaml | head -1)
+          test -n "$playwright"
+          docker build --platform linux/amd64 --build-arg "PLAYWRIGHT=$playwright" -f movie/runner/Dockerfile -t "$IMAGE:${GITHUB_SHA::8}" .
+      - name: Render a movie in it
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/smoke"
+          cp movie/runner/smoke.html "$RUNNER_TEMP/smoke/"
+          docker run --rm -v "$RUNNER_TEMP/smoke:/smoke" --entrypoint bash "$IMAGE:${GITHUB_SHA::8}" -c '
+            set -euo pipefail
+            cd /smoke
+            python3 -m http.server 8000 > /dev/null 2>&1 &
+            sleep 1
+            tk-movie-render -w 320 -h 180 -f 3 http://localhost:8000/smoke.html /smoke/smoke.mp4
+            python3 -c "import boto3"
+          '
+          ffprobe_out=$(docker run --rm -v "$RUNNER_TEMP/smoke:/smoke" --entrypoint ffprobe "$IMAGE:${GITHUB_SHA::8}" \
+            -v error -select_streams v:0 -count_frames -show_entries stream=width,height,nb_read_frames,pix_fmt -of csv=p=0 /smoke/smoke.mp4)
+          echo "$ffprobe_out"
+          test "$ffprobe_out" = "320,180,yuv420p,3"
+      - name: Push
+        if: github.ref == 'refs/heads/main'
+        run: |
+          set -euo pipefail
+          echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin
+          docker push "$IMAGE:${GITHUB_SHA::8}"
+          digest=$(docker inspect --format '{{index .RepoDigests 0}}' "$IMAGE:${GITHUB_SHA::8}")
+          {
+            echo "Pushed \`$IMAGE:${GITHUB_SHA::8}\`. Pin it in \`MovieService(image=…)\` as:"
+            echo '```'
+            echo "$digest"
+            echo '```'
+          } | tee -a "$GITHUB_STEP_SUMMARY"

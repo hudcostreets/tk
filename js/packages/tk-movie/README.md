@@ -98,21 +98,25 @@ const route = movieJobs({
   store: d1MovieStore(env.DB),                                          // MOVIE_SCHEMA, as a migration
   renderer: gatewayRenderer({ endpoint: env.MOVIE_GATEWAY_URL, site: 'ctbk', secret: env.MOVIE_GATEWAY_SECRET }),
   signInUrl: '/signin',
-  filename: job => `ctbk-${job.id}.mp4`,
+  filename: job => `ctbk-${job.id}`,                                    // when the visitor names none
 })
 return await route(request) ?? env.ASSETS.fetch(request)
 ```
 
 - **Routes:** under `/__movies/`: `capabilities`, `POST jobs`, `GET` and `DELETE jobs/<id>`, and `GET jobs/<id>/file`, which redirects to a signed S3 link that lasts 5 minutes.
+- **The download's name:** `?name=` on the file route (`fileUrl(id, true, name)`), else the site's `filename(job)`, else `movie-<id>`. `movieFileName` cleans it (no path separators, reserved characters or controls, ≤ 120 characters), and `movieDisposition` sends it as `filename*` too, so accents survive. The renderer gets the cleaned name: the gateway signs the S3 link to download under it, since a browser names a file after the response it saves, not the redirect before it.
 - **Ownership:** visitors are identified before any job is looked up. They see only their own jobs; another visitor's job gets the same 404 as a missing one, and admins see all. Changes must come from the same origin.
 - **Quotas** (`MOVIE_LIMITS`): 2 active jobs per visitor, 5 a day per visitor, and 20 active for the site. They're checked in the same statement as the insert, so two requests at once can't both get through. Finished jobs give back their place even when no tab is polling them.
 - **Submissions that may have gone through** (a timeout, say) stay pollable for 2 minutes before they count as lost. A submission the renderer turned down fails at once.
 - **The page:** `movieClient()` from `tk-movie` calls these routes, and `useMovieJob(client, id)` from `tk-movie/react` polls a job until it ends.
-- **The gateway protocol** (`signGateway`): each call carries `x-movie-site`, `x-movie-timestamp`, and `x-movie-signature`, a hex HMAC-SHA256 under the site's secret of `site\ntimestamp\nMETHOD\npath\nbody`. The gateway builds the page's URL from the site's configured origin and allowed paths, so a leaked secret can render only that site's pages.
+- **The gateway protocol** (`signGateway`): each call carries `x-movie-site`, `x-movie-timestamp`, and `x-movie-signature`, a hex HMAC-SHA256 under the site's secret of `site\ntimestamp\nMETHOD\npath\nbody`, where `path` includes the query, if any. The gateway builds the page's URL from the site's configured origin and allowed paths, so a leaked secret can render only that site's pages.
+- **The gateway** is tk's: [`movie/infra`], a Pulumi component (`MovieService`) that each site runs in its own stack, with the runner image tk's CI builds ([`movie/runner`]).
 
 ## Where it came from
 
 The hosted job API is ctbk's (`www/server/movie-jobs.ts`, `movie-store.ts`, `batch-renderer.ts`), generalized for any site. `tk-movie-render` is njt's `scripts/movie.mjs` with ctbk's SwiftShader setup. `paintDom` is njt's, with ctbk's SVG, gradients and opacity (`www/src/lib/paintPage.ts`). See [`specs/movies.md`](../../../specs/movies.md).
 
 [`specs/movie-infra.md`]: ../../../specs/movie-infra.md
+[`movie/infra`]: ../../../movie/infra
+[`movie/runner`]: ../../../movie/runner
 [mediabunny]: https://mediabunny.dev

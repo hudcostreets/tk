@@ -41,7 +41,7 @@ window.__movie = {
   - `movieJobs({ identify, validate, store, renderer, audit, signInUrl, limits, filename })`. It serves `/__movies/capabilities`, `POST /__movies/jobs`, `GET` and `DELETE /__movies/jobs/:id`, and `/__movies/jobs/:id/file`.
   - The site supplies `validate` (its allowed params, giving `{ path, query, width, height, scale, fps, seconds }`) and `identify` (its sign-in).
   - `d1MovieStore(db)` with `MOVIE_SCHEMA`; quotas are checked atomically, as ctbk's are.
-  - `gatewayRenderer({ endpoint, site, secret })` signs calls to the shared gateway.
+  - `gatewayRenderer({ endpoint, site, secret })` signs calls to the site's gateway (tk's `MovieService`), passing the download's name, which the gateway's S3 link sets.
 - **`tk-movie-render`** (a bin): the generic renderer, for local use and for the Batch image.
   - Usage: `tk-movie-render [-w 1080] [-h 1080] [-s SCALE] [-f FRAMES] URL OUT.mp4|DIR`.
   - It opens the page at `w/s × h/s` with `deviceScaleFactor: s`, waits for `window.__movie`, checks `frames` against `-f` if given, then seeks and screenshots each frame.

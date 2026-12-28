@@ -23,7 +23,8 @@ describe('movieClient', () => {
     expect(await c.submit({ query: 'a=1' })).toEqual(job)
     expect(await c.status('abc')).toEqual(job)
     expect(await c.cancel('abc')).toEqual({ ...job, state: 'cancelled' })
-    expect([c.fileUrl('abc'), c.fileUrl('abc', false)]).toEqual(['/m/jobs/abc/file?download=1', '/m/jobs/abc/file'])
+    expect([c.fileUrl('abc'), c.fileUrl('abc', false), c.fileUrl('abc', true, 'Rush hour/June'), c.fileUrl('abc', false, '')])
+      .toEqual(['/m/jobs/abc/file?download=1', '/m/jobs/abc/file', '/m/jobs/abc/file?download=1&name=Rush+hour%2FJune', '/m/jobs/abc/file'])
     expect(calls).toEqual([
       ['/m/capabilities', 'GET', null],
       ['/m/jobs', 'POST', '{"query":"a=1"}'],

@@ -1,0 +1,15 @@
+<!doctype html>
+<!-- The image workflow's smoke test: a movie of three frames, one color each -->
+<html>
+<body style="margin: 0">
+<script>
+  window.__movie = {
+    frames: 3,
+    fps: 30,
+    async seek(i) {
+      document.body.style.background = ['#c00', '#0c0', '#00c'][i]
+    },
+  }
+</script>
+</body>
+</html>

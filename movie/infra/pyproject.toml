@@ -1,0 +1,29 @@
+[project]
+name = "tk-movie-infra"
+version = "0.1.0"
+description = "Hosted movie export for one site, as a Pulumi component in its own stack: S3, a Fargate Spot Batch queue running tk's runner image, and the signed gateway `tk-movie/worker` calls."
+readme = "README.md"
+license = "MIT"
+requires-python = ">=3.11"
+dependencies = [
+    "pulumi>=3.140,<4",
+    "pulumi-aws>=7,<8",
+]
+
+[project.optional-dependencies]
+test = [
+    "boto3",
+    "pytest",
+]
+
+[project.urls]
+Repository = "https://github.com/hudcostreets/tk"
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.pytest.ini_options]
+testpaths = ["tests", "../runner"]
+# pulumi-aws warns of its own deprecated classes as it imports them
+filterwarnings = ["ignore::DeprecationWarning:pulumi_aws"]

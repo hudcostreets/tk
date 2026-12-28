@@ -19,7 +19,13 @@ Each project that uses it keeps its own repo, infrastructure and credentials. Th
 | [`tk-catalog`] | One `/catalog.json` format for each site's list of its data, a validator for a peer's, and a React table showing a site's rows beside its peers', by mode |
 | [`tk-og`] | For link-preview cards drawn in a Worker: Inter's widths for fitting text, SVG pieces, axis ticks, rasterizing with resvg, and serving cards cached per version |
 | [`tk-replay`] | Vehicles moving along timed paths on a map: where each is at a moment, deck.gl layers for trails and dots, a playback clock, and a movie mode for recording |
-| [`tk-movie`] | Videos of a map page: one movie-mode contract (`window.__movie`), recorded in the visitor's browser, rendered with Playwright and ffmpeg, or queued to the shared hosted renderer from a site's Worker |
+| [`tk-movie`] | Videos of a map page: one movie-mode contract (`window.__movie`), recorded in the visitor's browser, rendered with Playwright and ffmpeg, or queued from a site's Worker to its own hosted renderer |
+
+And one Pulumi component:
+
+| Package | What's in it |
+|---|---|
+| [`tk-movie-infra`] | `MovieService`, hosted movie export for one site, in the site's own stack: a Fargate Spot Batch queue running tk's [runner image][movie-runner], a private bucket, and the signed gateway `tk-movie/worker` calls. Pinned as `tk-movie-infra @ git+https://github.com/hudcostreets/tk@<sha>#subdirectory=movie/infra` |
 
 [What's shared, what isn't, and why][plan]
 
@@ -61,6 +67,8 @@ cd demo && pnpm dev  # http://localhost:5445: each component, in each of its set
 [`tk-og`]: js/packages/tk-og
 [`tk-replay`]: js/packages/tk-replay
 [`tk-movie`]: js/packages/tk-movie
+[`tk-movie-infra`]: movie/infra
+[movie-runner]: movie/runner
 [plan]: specs/initial.md
 [`dist`]: https://github.com/hudcostreets/tk/tree/dist
 [CI run]: https://github.com/hudcostreets/tk/actions/workflows/ci.yml
