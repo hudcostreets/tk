@@ -1,7 +1,7 @@
 /**
  * The hosted job API, for a site's Worker: signed-in visitors queue movies of the site's pages, within quotas, and
- * download them privately once rendered. The renderer is the shared HCCS movie service (an AWS Batch queue behind a
- * signed gateway), or anything else with `MovieRenderer`'s shape. From ctbk's hosted export.
+ * download them privately once rendered. The renderer is the site's own movie stack (tk's `MovieService`: an AWS Batch
+ * queue behind a signed gateway), or anything else with `MovieRenderer`'s shape. From ctbk's hosted export.
  */
 import { type MovieCapabilities, type MovieJob, type MovieRequest } from './jobs.js';
 export type { MovieCapabilities, MovieJob, MovieRequest };
@@ -42,8 +42,12 @@ export interface MovieRenderer {
     submit(job: MovieJob): Promise<string>;
     status(rendererId: string): Promise<Progress>;
     cancel(rendererId: string): Promise<Progress>;
-    /** The movie: a redirect to a short-lived signed URL, or the bytes; never a permanent public object */
-    file(rendererId: string, request: Request): Promise<Response>;
+    /**
+     * The movie: a redirect to a short-lived signed URL, or the bytes; never a permanent public object. `name` is what it
+     * downloads as, without `.mp4`, already cleaned (`movieFileName`): a redirect's target must set it, since a browser
+     * takes the name from the response it saves, not from the redirect
+     */
+    file(rendererId: string, request: Request, name: string): Promise<Response>;
 }
 export interface MovieAudit {
     kind: 'movie.queued' | 'movie.cancelled' | 'movie.failed' | 'movie.download';
@@ -69,13 +73,24 @@ export interface MovieJobsOptions {
     /** Where to send a visitor to sign in */
     signInUrl: string;
     limits?: MovieLimits | undefined;
-    /** The download's name. Default `movie-<id>.mp4` */
+    /**
+     * The download's name, without `.mp4`, when the request names none (`?name=`, from `movieClient`'s `fileUrl`). Default
+     * `movie-<id>`
+     */
     filename?: ((job: MovieJob) => string) | undefined;
     /** Default `/__movies` */
     base?: string | undefined;
     now?: (() => number) | undefined;
     id?: (() => string) | undefined;
 }
+/**
+ * The basename a movie downloads as: `name` without path separators, reserved characters or controls (each run becomes
+ * `-`), leading or trailing dots and spaces, or a trailing `.mp4` / `.webm` (the format adds its own), and at most 120
+ * characters; `fallback` if nothing's left. The gateway cleans names the same way. From ctbk's `movieFileName`
+ */
+export declare function movieFileName(name: string | null | undefined, fallback: string): string;
+/** `Content-Disposition` for `<name>.mp4`: an ASCII `filename` for old clients, and the exact name as `filename*` */
+export declare function movieDisposition(attachment: boolean, name: string): string;
 /**
  * The routes under `base`: `capabilities`, `POST jobs`, and `GET` or `DELETE jobs/<id>` and `GET jobs/<id>/file`.
  * Returns null for any other path. Visitors are identified before any job is looked up, see only their own jobs (an
@@ -102,17 +117,20 @@ export interface MovieDatabase {
 export declare const MOVIE_SCHEMA = "CREATE TABLE IF NOT EXISTS movie_jobs (\n  id TEXT PRIMARY KEY,\n  owner TEXT NOT NULL,\n  state TEXT NOT NULL CHECK (state IN ('queued', 'rendering', 'complete', 'failed', 'cancelled')),\n  created_at TEXT NOT NULL,\n  job TEXT NOT NULL\n);\nCREATE INDEX IF NOT EXISTS movie_jobs_owner_created ON movie_jobs (owner, created_at);\nCREATE INDEX IF NOT EXISTS movie_jobs_state ON movie_jobs (state);\n";
 /** Jobs in D1 (`MOVIE_SCHEMA`), with the quotas checked in the same statement as the insert */
 export declare function d1MovieStore(db: MovieDatabase): MovieStore;
-/** The gateway's signature: hex HMAC-SHA256, under the site's secret, of `site\ntimestamp\nMETHOD\npath\nbody` */
+/**
+ * The gateway's signature: hex HMAC-SHA256, under the site's secret, of `site\ntimestamp\nMETHOD\npath\nbody`, where
+ * `path` includes the query, if any (`/jobs/<id>/file?name=…`)
+ */
 export declare function signGateway(secret: string, site: string, timestamp: string, method: string, path: string, body: string): Promise<string>;
 export interface GatewayOptions {
-    /** The shared movie service's gateway (HTTPS); configuration, never from the browser */
+    /** The site's movie gateway (HTTPS; `MovieService`'s `gateway_url`): configuration, never from the browser */
     endpoint: string;
-    /** This site's name at the gateway, which picks its secret, origin and allowed paths */
+    /** The site's name, which the gateway checks against its own */
     site: string;
     secret: string;
     fetcher?: typeof fetch | undefined;
     now?: (() => number) | undefined;
 }
-/** The shared HCCS movie service, through its signed gateway */
+/** The site's movie stack (tk's `MovieService`), through its signed gateway */
 export declare function gatewayRenderer({ endpoint, site, secret, fetcher, now }: GatewayOptions): MovieRenderer;
 //# sourceMappingURL=worker.d.ts.map

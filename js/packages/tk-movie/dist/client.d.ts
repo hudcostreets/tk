@@ -6,8 +6,8 @@ export interface MovieClient {
     submit(body: unknown): Promise<MovieJob>;
     status(id: string): Promise<MovieJob>;
     cancel(id: string): Promise<MovieJob>;
-    /** The finished movie, inline or as a download */
-    fileUrl(id: string, download?: boolean): string;
+    /** The finished movie, inline or as a download, named `<name>.mp4` (the site's default name without one) */
+    fileUrl(id: string, download?: boolean, name?: string): string;
 }
 export declare function movieClient(base?: string, fetcher?: typeof fetch): MovieClient;
 //# sourceMappingURL=client.d.ts.map

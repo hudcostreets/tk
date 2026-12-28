@@ -1,7 +1,7 @@
 /**
  * The hosted job API, for a site's Worker: signed-in visitors queue movies of the site's pages, within quotas, and
- * download them privately once rendered. The renderer is the shared HCCS movie service (an AWS Batch queue behind a
- * signed gateway), or anything else with `MovieRenderer`'s shape. From ctbk's hosted export.
+ * download them privately once rendered. The renderer is the site's own movie stack (tk's `MovieService`: an AWS Batch
+ * queue behind a signed gateway), or anything else with `MovieRenderer`'s shape. From ctbk's hosted export.
  */
 import { activeMovie, type MovieCapabilities, type MovieJob, type MovieRequest } from './jobs.js'
 import { movieFrames } from './times.js'
@@ -43,8 +43,12 @@ export interface MovieRenderer {
   submit(job: MovieJob): Promise<string>
   status(rendererId: string): Promise<Progress>
   cancel(rendererId: string): Promise<Progress>
-  /** The movie: a redirect to a short-lived signed URL, or the bytes; never a permanent public object */
-  file(rendererId: string, request: Request): Promise<Response>
+  /**
+   * The movie: a redirect to a short-lived signed URL, or the bytes; never a permanent public object. `name` is what it
+   * downloads as, without `.mp4`, already cleaned (`movieFileName`): a redirect's target must set it, since a browser
+   * takes the name from the response it saves, not from the redirect
+   */
+  file(rendererId: string, request: Request, name: string): Promise<Response>
 }
 
 export interface MovieAudit {
@@ -70,7 +74,10 @@ export interface MovieJobsOptions {
   /** Where to send a visitor to sign in */
   signInUrl: string
   limits?: MovieLimits | undefined
-  /** The download's name. Default `movie-<id>.mp4` */
+  /**
+   * The download's name, without `.mp4`, when the request names none (`?name=`, from `movieClient`'s `fileUrl`). Default
+   * `movie-<id>`
+   */
   filename?: ((job: MovieJob) => string) | undefined
   /** Default `/__movies` */
   base?: string | undefined
@@ -80,6 +87,31 @@ export interface MovieJobsOptions {
 
 const MAX_BODY = 8192
 const UUID = '[\\da-f]{8}-[\\da-f]{4}-[\\da-f]{4}-[\\da-f]{4}-[\\da-f]{12}'
+/**
+ * The basename a movie downloads as: `name` without path separators, reserved characters or controls (each run becomes
+ * `-`), leading or trailing dots and spaces, or a trailing `.mp4` / `.webm` (the format adds its own), and at most 120
+ * characters; `fallback` if nothing's left. The gateway cleans names the same way. From ctbk's `movieFileName`
+ */
+export function movieFileName(name: string | null | undefined, fallback: string): string {
+  const clean = (name ?? '')
+    // eslint-disable-next-line no-control-regex
+    .replace(/[\u0000-\u001f\u007f/\\:*?"<>|]+/g, '-')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .replace(/\.(mp4|webm)$/i, '')
+    .replace(/^[.\s]+|[.\s]+$/g, '')
+    .slice(0, 120)
+  return clean || fallback
+}
+
+/** `Content-Disposition` for `<name>.mp4`: an ASCII `filename` for old clients, and the exact name as `filename*` */
+export function movieDisposition(attachment: boolean, name: string): string {
+  const file = `${name}.mp4`
+  const ascii = file.replace(/[^\x20-\x7e]|["\\]/g, '_')
+  const exact = encodeURIComponent(file).replace(/['()]/g, c => `%${c.charCodeAt(0).toString(16).toUpperCase()}`)
+  return `${attachment ? 'attachment' : 'inline'}; filename="${ascii}"; filename*=UTF-8''${exact}`
+}
+
 const json = (value: unknown, status = 200) => Response.json(value, { status, headers: { 'cache-control': 'no-store' } })
 const publicJob = ({ owner: _owner, rendererId: _rendererId, ...job }: StoredMovie): MovieJob => job
 
@@ -114,7 +146,7 @@ async function readBody(request: Request): Promise<Uint8Array | null> {
  */
 export function movieJobs(o: MovieJobsOptions): (request: Request) => Promise<Response | null> {
   const { identify, validate, store, renderer, audit = async () => {}, signInUrl, limits = MOVIE_LIMITS, base = '/__movies', now = Date.now, id = () => crypto.randomUUID() } = o
-  const filename = o.filename ?? (job => `movie-${job.id}.mp4`)
+  const filename = o.filename ?? (job => `movie-${job.id}`)
   const jobPath = new RegExp(`^${base.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}/jobs/(${UUID})(/file)?$`)
 
   const refresh = async (job: StoredMovie): Promise<StoredMovie> => {
@@ -202,10 +234,11 @@ export function movieJobs(o: MovieJobsOptions): (request: Request) => Promise<Re
     if (!match[2]) return json(publicJob(job))
     if (job.state !== 'complete' || !job.rendererId) return json({ error: 'Export is not complete.' }, 409)
     await audit({ kind: 'movie.download', email: identity.email, job: job.id })
-    const result = await renderer.file(job.rendererId, request)
+    const name = movieFileName(url.searchParams.get('name'), movieFileName(filename(publicJob(job)), `movie-${job.id}`))
+    const result = await renderer.file(job.rendererId, request, name)
     const headers = new Headers(result.headers)
     headers.set('cache-control', 'private, no-store')
-    headers.set('content-disposition', `${url.searchParams.has('download') ? 'attachment' : 'inline'}; filename="${filename(publicJob(job))}"`)
+    headers.set('content-disposition', movieDisposition(url.searchParams.has('download'), name))
     return new Response(result.body, { status: result.status, headers })
   }
 }
@@ -266,7 +299,10 @@ export function d1MovieStore(db: MovieDatabase): MovieStore {
 
 const hex = (bytes: ArrayBuffer) => [...new Uint8Array(bytes)].map(n => n.toString(16).padStart(2, '0')).join('')
 
-/** The gateway's signature: hex HMAC-SHA256, under the site's secret, of `site\ntimestamp\nMETHOD\npath\nbody` */
+/**
+ * The gateway's signature: hex HMAC-SHA256, under the site's secret, of `site\ntimestamp\nMETHOD\npath\nbody`, where
+ * `path` includes the query, if any (`/jobs/<id>/file?name=…`)
+ */
 export async function signGateway(secret: string, site: string, timestamp: string, method: string, path: string, body: string): Promise<string> {
   const enc = new TextEncoder()
   const key = await crypto.subtle.importKey('raw', enc.encode(secret), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign'])
@@ -274,16 +310,16 @@ export async function signGateway(secret: string, site: string, timestamp: strin
 }
 
 export interface GatewayOptions {
-  /** The shared movie service's gateway (HTTPS); configuration, never from the browser */
+  /** The site's movie gateway (HTTPS; `MovieService`'s `gateway_url`): configuration, never from the browser */
   endpoint: string
-  /** This site's name at the gateway, which picks its secret, origin and allowed paths */
+  /** The site's name, which the gateway checks against its own */
   site: string
   secret: string
   fetcher?: typeof fetch | undefined
   now?: (() => number) | undefined
 }
 
-/** The shared HCCS movie service, through its signed gateway */
+/** The site's movie stack (tk's `MovieService`), through its signed gateway */
 export function gatewayRenderer({ endpoint, site, secret, fetcher = (...args) => fetch(...args), now = Date.now }: GatewayOptions): MovieRenderer {
   const base = new URL(endpoint)
   if (base.protocol !== 'https:') throw new Error('Movie gateway must use HTTPS.')
@@ -291,7 +327,7 @@ export function gatewayRenderer({ endpoint, site, secret, fetcher = (...args) =>
     const body = value === undefined ? '' : JSON.stringify(value)
     const timestamp = String(Math.floor(now() / 1000))
     const url = new URL(path, base)
-    const signature = await signGateway(secret, site, timestamp, method, url.pathname, body)
+    const signature = await signGateway(secret, site, timestamp, method, url.pathname + url.search, body)
     const response = await fetcher(url, {
       method,
       signal: AbortSignal.timeout(15_000),
@@ -312,8 +348,9 @@ export function gatewayRenderer({ endpoint, site, secret, fetcher = (...args) =>
       (await call<{ id: string }>('/jobs', 'POST', { id, path, query, width, height, scale, fps, frames, seconds })).id,
     status: id => call(job(id)),
     cancel: id => call(job(id), 'DELETE'),
-    file: async id => {
-      const { url } = await call<{ url: string }>(`${job(id)}/file`)
+    // The gateway signs the S3 link to download as `<name>.mp4`
+    file: async (id, _request, name) => {
+      const { url } = await call<{ url: string }>(`${job(id)}/file?${new URLSearchParams({ name })}`)
       if (new URL(url).protocol !== 'https:') throw new Error('Invalid movie download URL.')
       return new Response(null, { status: 302, headers: { location: url } })
     },

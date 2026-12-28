@@ -7,8 +7,8 @@ export interface MovieClient {
   submit(body: unknown): Promise<MovieJob>
   status(id: string): Promise<MovieJob>
   cancel(id: string): Promise<MovieJob>
-  /** The finished movie, inline or as a download */
-  fileUrl(id: string, download?: boolean): string
+  /** The finished movie, inline or as a download, named `<name>.mp4` (the site's default name without one) */
+  fileUrl(id: string, download?: boolean, name?: string): string
 }
 
 export function movieClient(base = '/__movies', fetcher: typeof fetch = (...args) => fetch(...args)): MovieClient {
@@ -25,6 +25,9 @@ export function movieClient(base = '/__movies', fetcher: typeof fetch = (...args
     submit: body => call('/jobs', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) }),
     status: id => call(job(id)),
     cancel: id => call(job(id), { method: 'DELETE' }),
-    fileUrl: (id, download = true) => `${base}${job(id)}/file${download ? '?download=1' : ''}`,
+    fileUrl: (id, download = true, name) => {
+      const query = new URLSearchParams({ ...download ? { download: '1' } : {}, ...name ? { name } : {} }).toString()
+      return `${base}${job(id)}/file${query ? `?${query}` : ''}`
+    },
   }
 }

@@ -13,7 +13,10 @@ export function movieClient(base = '/__movies', fetcher = (...args) => fetch(...
         submit: body => call('/jobs', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) }),
         status: id => call(job(id)),
         cancel: id => call(job(id), { method: 'DELETE' }),
-        fileUrl: (id, download = true) => `${base}${job(id)}/file${download ? '?download=1' : ''}`,
+        fileUrl: (id, download = true, name) => {
+            const query = new URLSearchParams({ ...download ? { download: '1' } : {}, ...name ? { name } : {} }).toString();
+            return `${base}${job(id)}/file${query ? `?${query}` : ''}`;
+        },
     };
 }
 //# sourceMappingURL=client.js.map
