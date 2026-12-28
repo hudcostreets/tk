@@ -1,7 +1,7 @@
 {
   "name": "tk-movie",
   "version": "0.0.0",
-  "description": "Videos of a map page: one contract for a page in movie mode (`window.__movie`), and three ways to export it: recording in the visitor's browser, a Playwright render CLI, and a hosted job API (a Worker in front of a shared AWS Batch renderer).",
+  "description": "Videos of a map page: one contract for a page in movie mode (`window.__movie`), and three ways to export it: recording in the visitor's browser, a Playwright render CLI, and a hosted job API (a Worker in front of the site's AWS Batch renderer).",
   "type": "module",
   "bin": {
     "tk-movie-render": "./dist/bin.js"

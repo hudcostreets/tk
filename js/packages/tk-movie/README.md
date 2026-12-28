@@ -4,7 +4,7 @@ Videos of a map page. A page in movie mode offers one contract, `window.__movie`
 
 - **In the visitor's browser** (`tk-movie/record`): seek, paint and encode each frame with WebCodecs into an MP4. No server.
 - **With Playwright and ffmpeg** (`tk-movie-render`): on a developer's machine, or in a container.
-- **Hosted** (`tk-movie/worker`): signed-in visitors queue a movie from the site's Worker. The shared HCCS movie service (an AWS Batch queue behind a signed gateway, in the [ops] repo) runs `tk-movie-render`, and the visitor downloads the movie privately.
+- **Hosted** (`tk-movie/worker`): signed-in visitors queue a movie from the site's Worker. The site's own movie stack (an AWS Batch queue behind a signed gateway, from tk's `MovieService` component; see [`specs/movie-infra.md`]) runs `tk-movie-render`, and the visitor downloads the movie privately.
 
 Each way gives the same frames from the same URL.
 
@@ -114,5 +114,5 @@ return await route(request) ?? env.ASSETS.fetch(request)
 
 The hosted job API is ctbk's (`www/server/movie-jobs.ts`, `movie-store.ts`, `batch-renderer.ts`), generalized for any site. `tk-movie-render` is njt's `scripts/movie.mjs` with ctbk's SwiftShader setup. `paintDom` is njt's, with ctbk's SVG, gradients and opacity (`www/src/lib/paintPage.ts`). See [`specs/movies.md`](../../../specs/movies.md).
 
-[ops]: https://github.com/hudcostreets/ops
+[`specs/movie-infra.md`]: ../../../specs/movie-infra.md
 [mediabunny]: https://mediabunny.dev
