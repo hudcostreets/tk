@@ -122,9 +122,11 @@ export function paintDom(ctx: MovieContext, root: Element, scale = ctx.canvas.wi
   ctx.save()
 
   // Word by word, each where the layout put it, so that wrapping and spacing come out as on screen. A canvas has no
-  // tabular numbers, so text with them goes character by character
+  // tabular numbers, so text with them goes character by character, each centered in its cell, as the font centers a
+  // tabular 1
   const text = (node: Text, style: CSSStyleDeclaration, alpha: number) => {
-    const words = [...node.data.matchAll(style.fontVariantNumeric.includes('tabular-nums') ? /\S/gu : /\S+/g)]
+    const tabular = style.fontVariantNumeric.includes('tabular-nums')
+    const words = [...node.data.matchAll(tabular ? /\S/gu : /\S+/g)]
     if (!words.length) return
     ctx.setTransform(page)
     ctx.globalAlpha = alpha
@@ -140,7 +142,9 @@ export function paintDom(ctx: MovieContext, root: Element, scale = ctx.canvas.wi
       range.setStart(node, index)
       range.setEnd(node, index + word.length)
       const box = range.getBoundingClientRect()
-      if (box.width) ctx.fillText(upper ? word.toUpperCase() : word, box.left, box.top + ascent)
+      if (!box.width) continue
+      const shown = upper ? word.toUpperCase() : word
+      ctx.fillText(shown, tabular ? box.left + (box.width - ctx.measureText(shown).width) / 2 : box.left, box.top + ascent)
     }
   }
 

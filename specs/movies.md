@@ -75,7 +75,7 @@ One HCCS movie service, in the ops repo (account-wide infra), rather than a copy
    - Checked: the CLI rendered the demo's movie page to a 3.000 s, 1280×720 H.264 MP4 (90 frames, 15 s, system Chrome through `-c chrome`, SwiftShader). Its PNG frames came out byte-identical across two runs, and a frame-count mismatch exits 1.
    - In Chrome, `recordPage` recorded the same page from a visible iframe at `px=2`: 5 s at 1280×720, 150 frames in 3.6 s. `paintDom` drew the clock box and text.
    - njt's `paintDom` came with it, at njt's suggestion.
-   - ctbk's `paintPage` (inline SVG, linear gradients, opacity) then replaced its body, with tabular numbers placed character by character. On the demo's movie page at frame 75, its clock box went from 3,224 pixels off a screenshot (a channel off by more than 32) to 360, and its SVG dial and gradient key from 440 and 796 to 0.
+   - ctbk's `paintPage` (inline SVG, linear gradients, opacity) then replaced its body, with tabular numbers placed character by character, each centered in its cell (njt saw a gap after a left-aligned 1). On the demo's movie page at frame 75, its clock box went from 3,224 pixels off a screenshot (a channel off by more than 32) to 206, and its SVG dial and gradient key from 440 and 796 to 0.
 2. ops: the service spec, then (Ryan's OK on each apply) the Pulumi project.
 3. ctbk: move from its own stack to the shared one. Its `movieRequest` becomes the `validate`, and its local Vite export can use `tk-movie-render`.
 4. njt: the contract in movie mode, in-browser recording, then hosted export through the Worker routes and the shared service.
