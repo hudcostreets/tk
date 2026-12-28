@@ -94,7 +94,7 @@ import { d1MovieStore, gatewayRenderer, movieJobs } from 'tk-movie/worker'
 
 const route = movieJobs({
   identify: async req => { const a = await gate.authenticate(req); return a ? { email: a.email, admin: a.admin } : null },
-  validate: input => ({ path: '/timelapse', ...checkQuery(input) }),   // the site's allowed params, size, length
+  validate: input => ({ path: '/timelapse', ...checkQuery(input) }),   // the site's allowed params with movie mode's, size, length
   store: d1MovieStore(env.DB),                                          // MOVIE_SCHEMA, as a migration
   renderer: gatewayRenderer({ endpoint: env.MOVIE_GATEWAY_URL, site: 'ctbk', secret: env.MOVIE_GATEWAY_SECRET }),
   signInUrl: '/signin',
@@ -103,6 +103,8 @@ const route = movieJobs({
 return await route(request) ?? env.ASSETS.fetch(request)
 ```
 
+- **The page's URL** is `origin + path + '?' + query`, exactly as `validate` returns them: nothing adds movie mode. So `query` must carry the page's movie-mode params (ctbk's `mv=1`), or the page never exposes `__movie`, and the job fails when `tk-movie-render`'s 2-minute load timeout runs out (found by ctbk).
+- **`frames`:** if `validate` returns none, it's `movieFrames(seconds, fps)`, which is `round(seconds × fps)`. A page that counts its frames another way should return its own count, since `tk-movie-render -f` fails a job whose page disagrees. ctbk's page makes `ceil(bins / step)`: 211 frames for 60 bins at `mlen=7.01`, where `round(7.01 × 30)` is 210 (found by ctbk).
 - **Routes:** under `/__movies/`: `capabilities`, `POST jobs`, `GET` and `DELETE jobs/<id>`, and `GET jobs/<id>/file`, which redirects to a signed S3 link that lasts 5 minutes.
 - **The download's name:** `?name=` on the file route (`fileUrl(id, true, name)`), else the site's `filename(job)`, else `movie-<id>`. `movieFileName` cleans it (no path separators, reserved characters or controls, ≤ 120 characters), and `movieDisposition` sends it as `filename*` too, so accents survive. The renderer gets the cleaned name: the gateway signs the S3 link to download under it, since a browser names a file after the response it saves, not the redirect before it.
 - **Ownership:** visitors are identified before any job is looked up. They see only their own jobs; another visitor's job gets the same 404 as a missing one, and admins see all. Changes must come from the same origin.
