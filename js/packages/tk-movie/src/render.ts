@@ -1,6 +1,6 @@
 /**
  * Rendering a page in movie mode to a video with Playwright and ffmpeg: open it at the video's size, then seek and
- * screenshot each frame (`window.__movie`). For a developer's machine, and for the shared service's AWS Batch image.
+ * screenshot each frame (`window.__movie`). For a developer's machine, and for the hosted service's AWS Batch image.
  */
 import { spawn } from 'node:child_process'
 import { once } from 'node:events'

@@ -196,7 +196,7 @@ Take one package through to a consumer pinning it before starting the next. Each
     - `tk-movie/record` (moved from tk-replay), with `recordPage` for an iframe and njt's `paintDom`;
     - `tk-movie-render`: Playwright and ffmpeg, SwiftShader by default, with PNG frames byte-identical run to run;
     - `tk-movie/worker`: ctbk's job API made generic (`movieJobs` with the site's `validate`, `d1MovieStore`, and `gatewayRenderer`, whose signature now names the site).
-  - **The service** (one Batch queue, image and gateway for every site) is ops's: `specs/movie-service.md` there.
+  - **The service** is a Pulumi component in tk, which each project runs in its own stack: [`movie-infra.md`](movie-infra.md). A shared service in ops was planned first, then dropped.
   - **The demo's movie page** (`movie.html`) is exported both by the CLI and by the iframe recorder.
   - **No dependency on tk-replay:** a page maps frames to times with tk-movie's `movieTimes`.
 

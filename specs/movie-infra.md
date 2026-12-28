@@ -1,0 +1,138 @@
+# Hosted movie export: one component, a stack per project
+
+Status: approved by Ryan 2026-12-27. It replaces ops's `specs/movie-service.md`, a single movie service shared by every site, which ops has dropped.
+
+## Why a stack per project
+
+- **No shared state:**
+  - each site's jobs and quotas are already in its own D1, through `tk-movie/worker`;
+  - finished movies expire from S3;
+  - Batch and Lambda keep nothing between jobs.
+- **About $0.10 a month idle per copy:**
+  - Fargate Spot and Lambda bill only while a movie renders;
+  - the gateway's key goes in SSM Parameter Store, whose standard tier is free (a Secrets Manager secret is $0.40 a month);
+  - what's left is the image's storage, and none if Batch pulls tk's public image (below).
+- **A shared service has costs:**
+  - every site would depend on a global deployment it can't see;
+  - ctbk's move to `tk-movie/worker` would wait on ops, though ctbk already has a working stack;
+  - one site's change (caps, paths) would redeploy every site's service.
+- **Its two benefits come other ways:**
+  - one image: tk's CI builds it, and projects pin it by digest, as they pin tk's JS;
+  - one spend cap: each stack caps its own vCPUs, and ops's account-wide budget alerts are the backstop.
+
+So tk ships the infrastructure as a Pulumi component, and each project runs it in its own stack, beside its own Worker.
+
+## Layout in tk
+
+- **`movie/infra/`**, the Python package `tk-movie-infra` (`pyproject.toml`), Python like ctbk's Pulumi:
+  - `tk_movie_infra/__init__.py`: `MovieService`, a `pulumi.ComponentResource`;
+  - `tk_movie_infra/gateway/handler.py`: the Lambda, which the component packages as an asset;
+  - `tests/test_gateway.py`: ctbk's nine gateway tests, plus tk's signing vector, the site check, paths, caps and file names;
+  - `tests/test_component.py`: the resource graph under Pulumi's mocks: names, the vCPU cap, IAM scopes, and no Secrets Manager.
+  - A project pins it in its Pulumi `requirements.txt` as `tk-movie-infra @ git+https://github.com/hudcostreets/tk@<sha>#subdirectory=movie/infra`.
+- **`movie/runner/`**, the Batch image:
+  - `Dockerfile`: `FROM mcr.microsoft.com/playwright:v<playwright-core's version>-noble`, with ffmpeg, python3 and boto3;
+  - `tk-movie` built from this commit's source, so image `<sha8>` holds `tk-movie` at that commit;
+  - `run.py`: ctbk's `batch/movies/run.py`, made generic (below).
+- **`.github/workflows/movie-runner.yml`:** on pushes that change `movie/runner/` or `js/packages/tk-movie/`, and on dispatch, builds `linux/amd64` and pushes `ghcr.io/hudcostreets/tk-movie-runner:<sha8>`, public, using `GITHUB_TOKEN`. No AWS role, and nothing builds the multi-GB image on a laptop.
+
+## `MovieService`
+
+```python
+from tk_movie_infra import MovieService
+
+movies = MovieService('ctbk-mv',
+    site='ctbk', origin='https://ctbk.dev', paths=['/timelapse'],
+    image='ghcr.io/hudcostreets/tk-movie-runner@sha256:…',
+    secret=config.require_secret('movie_gateway_secret'),
+    subnets=BATCH_SUBNETS, security_groups=[BATCH_SG],   # optional
+)
+pulumi.export('movie_gateway_url', movies.gateway_url)
+```
+
+- **Arguments:**
+  - `site`, `origin` and `paths`;
+  - `caps`, defaulting to ctbk's: each side ≤ 1920, width × height ≤ 2,073,600, fps ≤ 60, ≤ 120 s, query ≤ 8 KiB;
+  - `image`;
+  - `secret`, an encrypted stack config value;
+  - `max_vcpus`, default 4: one 4-vCPU render at a time;
+  - `cpu` 4 and `memory` 8192 for the job; `timeout` 2 h;
+  - `expire_days`, default 30;
+  - `reserved_concurrency` for the gateway, default 2 as ctbk's;
+  - `subnets` and `security_groups`. Without them, it uses the default VPC's subnets and makes an egress-only security group.
+- **Resources,** each named from the component's name:
+  - **S3:** private, with a public access block. It expires objects after `expire_days` and aborts multipart uploads after a day. Keys are `jobs/<id>/{job.json,progress.json,movie.mp4,movie.json}`.
+  - **IAM:**
+    - an execution role, with the ECS task execution policy;
+    - a task role, with S3 Get and Put on `jobs/*`;
+    - a gateway role, with:
+      - S3 Get and Put on `jobs/*`, plus ListBucket, without which S3 reports a missing key as a 403 (ctbk found this);
+      - `batch:SubmitJob` and `TagResource` on the queue and job definition;
+      - `DescribeJobs`, `ListJobs` and `TerminateJob`;
+      - `ssm:GetParameter` on its parameter. The `aws/ssm` key's policy already allows decrypting through SSM; check that in phase 1.
+  - **CloudWatch:** a log group, kept 30 days.
+  - **Batch:**
+    - a Fargate Spot compute environment at `max_vcpus`;
+    - a queue;
+    - a job definition: x86_64, a public IP, 1 attempt, and the image.
+  - **SSM:** a `SecureString` parameter, standard tier, holding the gateway key. The site's Worker gets the same value as `MOVIE_GATEWAY_SECRET`, through `wrangler secret put`, piped, never in argv.
+  - **Lambda:**
+    - python3.13, 30 s, 256 MB;
+    - a Function URL with `authorization_type: NONE`, since the HMAC is the auth, as in ctbk's;
+    - an environment naming the bucket, queue, job definition, parameter, site, origin, paths and caps.
+- **Outputs:** `gateway_url`, `bucket`, `queue`, `job_definition` and `parameter_name`.
+
+## The gateway, from ctbk's `batch/movies/gateway.py`
+
+- **Protocol:** tk-movie's, as `gatewayRenderer` and `signGateway` speak it (README, "Hosted export").
+  - `x-movie-site` must be the stack's site. The signed message starts with it.
+  - The signature is the hex HMAC-SHA256 of `site\ntimestamp\nMETHOD\npath\nbody`.
+  - It refuses a timestamp more than 60 s off, and compares in constant time.
+  - Test vector: secret `k`, site `njt`, timestamp `1700000000`, `GET`, `/jobs/x`, empty body → `9a7e74ea810a7eb5ba6b12c742b289054409b13afbc845d806d6eda57c35dbe5`.
+- **`POST /jobs`** checks `path` against `paths`, the size against `caps`, and that `width / scale` and `height / scale` are whole numbers.
+  - It builds the URL as `origin + path + '?' + query`. The Worker never sends an origin, so a leaked key renders only that site's pages.
+  - It submits Batch job `movie-<id>`, tagged `project=<site>` and `purpose=movie`.
+- **`GET /jobs/:id/file?name=<file name>`** presigns for 5 minutes, with `attachment; filename="…"; filename*=UTF-8''…`.
+  - It cleans the name again.
+  - Without one, the name is `<site>-<id>.mp4`.
+- **Kept from ctbk:**
+  - conditional S3 writes, so a cancel beats a stale writer;
+  - the submission lease, with reconciling by job name;
+  - cancel tombstones, including a cancel before submission;
+  - the completion marker;
+  - 120 s for a submission that never landed.
+- **The key** comes from SSM once per container, and stays cached.
+
+## The runner, from ctbk's `run.py`
+
+- It runs `tk-movie-render -w W -h H -s SCALE -f FRAMES "$MOVIE_URL" /tmp/movie.mp4`. The gateway passes `MOVIE_URL`, `MOVIE_JOB`, `MOVIE_BUCKET` and `MOVIE_PREFIX`, so the runner builds no URLs.
+- It writes progress from the renderer's `frame i/n` lines to `progress.json`, at most every 5 s.
+- It checks the cancel tombstone before rendering and at each progress write, and terminates the renderer on a cancel.
+- It uploads `movie.mp4`, and `movie.mp4.json` as `movie.json`. Then it writes the completion marker.
+- It needs no Cloudflare credentials.
+
+## `tk-movie/worker` changes
+
+- **The download's file name** reaches the gateway:
+  - `filename(job, request)` may read a `?name=` (ctbk's File name field);
+  - `movieJobs` cleans it (ctbk's `movieFileName` rules) and passes it to `renderer.file(id, request, name)`;
+  - `gatewayRenderer` sends it as `?name=`.
+  - Today the name is set on the Worker's 302 response, where it does nothing; the presigned URL decides.
+- **`content-disposition`** gets `filename*` beside `filename`, as ctbk's `movieDisposition` does.
+
+## Phases
+
+1. **Code, no apply:**
+   - the package with its tests, the runner, and the image workflow;
+   - `pulumi preview` of an example stack against the HCCS account, shown to Ryan;
+   - the worker changes, with a dist pin.
+   - Also measure the job's start time with the image pulled from GHCR, against ctbk's ECR pull. If the GHCR pull adds much to a render, `MovieService` gets an optional ECR repository, and the project's CI copies the image into it (`crane copy`).
+2. **ctbk** (its spec, `specs/tk-movie.md` Part 4): a `MovieService` beside its live movie stack, then its Worker on `tk-movie/worker`, then the old resources retired. Each apply needs Ryan's OK.
+3. **njt** (a spec from tk, when it wants hosted export): its own Pulumi project with a `MovieService`, and its Worker's routes.
+
+## Acceptance
+
+- `pytest movie/infra` passes, the vector included.
+- The image workflow publishes `tk-movie-runner:<sha8>`, and `tk-movie-render --help` runs in it.
+- An example stack's `pulumi preview` lists only the component's resources, with no Secrets Manager secret.
+- After ctbk's Part 4, a signed-in export on `ctbk-movies-preview` renders, and downloads under its chosen name. Cancel works, and another visitor's job is a 404.

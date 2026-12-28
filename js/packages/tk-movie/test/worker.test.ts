@@ -191,7 +191,7 @@ describe('gatewayRenderer', () => {
     ])
   })
   it('signs as the gateway checks: HMAC-SHA256 of site, timestamp, method, path and body', async () => {
-    // The same vector is in ops's gateway test
+    // The same vector is in the gateway's test (`movie/infra`)
     expect(await signGateway('k', 'njt', '1700000000', 'GET', '/jobs/x', '')).toBe('9a7e74ea810a7eb5ba6b12c742b289054409b13afbc845d806d6eda57c35dbe5')
   })
   it('refuses a gateway that isn\'t HTTPS', () => {

@@ -1,6 +1,6 @@
 # Movies: one page contract, three ways to export
 
-Status: approved by Ryan 2026-12-27 ("Yes to all, go"). tk builds `tk-movie`; ops gets the shared service's spec; ctbk and njt adopt after.
+Status: approved by Ryan 2026-12-27 ("Yes to all, go"). tk builds `tk-movie`; ctbk and njt adopt after. The hosted service was first planned as one shared stack in ops; Ryan then chose a stack per project, from a component in tk ([`movie-infra.md`](movie-infra.md)).
 
 ## Why
 
@@ -50,7 +50,7 @@ window.__movie = {
   - It uses SwiftShader (CPU) WebGL by default, as ctbk's renderer does on Fargate; `--gpu` uses the machine's GL.
   - `playwright-core` is a peer dependency; ffmpeg must be on `PATH`.
 
-## The gateway protocol (tk's client, ops's Lambda)
+## The gateway protocol (tk's client, each project's Lambda)
 
 - **Signing:** each call has `x-movie-site: <site>`, `x-movie-timestamp: <unix s>` and `x-movie-signature`. The signature is the hex HMAC-SHA256, under that site's secret, of `<site>\n<timestamp>\n<METHOD>\n<path>\n<body>`. Requests older than 60 s are refused.
 - **`POST /jobs`** takes `{ id, path, query, width, height, scale, fps, frames, seconds }`.
@@ -62,12 +62,9 @@ window.__movie = {
 - **404** means there's no submission record. ctbk's recovery semantics carry over: deterministic job names, S3 submission leases, conditional writes, cancel tombstones and completion markers.
 - **Objects:** `s3://<bucket>/<site>/jobs/<id>/`.
 
-## The shared service (ops)
+## The service: a stack per project
 
-One HCCS movie service, in the ops repo (account-wide infra), rather than a copy per site. See ops's `specs/movie-service.md`.
-- **Shared:** one Fargate Spot compute environment, whose 8-vCPU cap becomes a cap across all sites, plus one queue, one job definition, one image, one gateway Lambda, one private bucket with 30-day expiry, and one log group.
-- **Per site:** a secret, an origin, allowed paths, and tags. Quotas and job records stay in each site's own D1, through `tk-movie/worker`.
-- **The image** is a Playwright base, ffmpeg, and `tk-movie` at a dist pin, plus the runner: ctbk's `run.py`, made generic.
+Each project runs tk's `MovieService` Pulumi component in its own stack: a Fargate Spot queue capped in vCPUs, a job definition, a gateway Lambda, a private bucket with 30-day expiry, a log group, and its key in SSM Parameter Store. Quotas and job records stay in the site's own D1, through `tk-movie/worker`. tk's CI builds the one runner image (a Playwright base, ffmpeg, `tk-movie` and ctbk's `run.py` made generic), and projects pin it by digest. See [`movie-infra.md`](movie-infra.md), which says why nothing here is shared.
 
 ## Order
 
@@ -76,6 +73,6 @@ One HCCS movie service, in the ops repo (account-wide infra), rather than a copy
    - In Chrome, `recordPage` recorded the same page from a visible iframe at `px=2`: 5 s at 1280×720, 150 frames in 3.6 s. `paintDom` drew the clock box and text.
    - njt's `paintDom` came with it, at njt's suggestion.
    - ctbk's `paintPage` (inline SVG, linear gradients, opacity) then replaced its body, with tabular numbers placed character by character, each centered in its cell (njt saw a gap after a left-aligned 1). On the demo's movie page at frame 75, its clock box went from 3,224 pixels off a screenshot (a channel off by more than 32) to 206, and its SVG dial and gradient key from 440 and 796 to 0.
-2. ops: the service spec, then (Ryan's OK on each apply) the Pulumi project.
-3. ctbk: move from its own stack to the shared one. Its `movieRequest` becomes the `validate`, and its local Vite export can use `tk-movie-render`.
-4. njt: the contract in movie mode, in-browser recording, then hosted export through the Worker routes and the shared service.
+2. tk: the `MovieService` component, the gateway, the runner image ([`movie-infra.md`](movie-infra.md)).
+3. ctbk: Parts 1–3 of its spec are done (`__movie`, export in the browser, local export on `tk-movie-render`). Part 4 puts a `MovieService` in its own stack and moves its Worker to `tk-movie/worker`, with Ryan's OK on each apply.
+4. njt: the contract in movie mode and in-browser recording are done. Hosted export, its own `MovieService` stack, when it wants it.
