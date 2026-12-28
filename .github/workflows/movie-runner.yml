@@ -14,6 +14,7 @@ on:
 jobs:
   image:
     runs-on: ubuntu-24.04
+    timeout-minutes: 30
     permissions:
       contents: read
       packages: write
@@ -29,6 +30,7 @@ jobs:
           test -n "$playwright"
           docker build --platform linux/amd64 --build-arg "PLAYWRIGHT=$playwright" -f movie/runner/Dockerfile -t "$IMAGE:${GITHUB_SHA::8}" .
       - name: Render a movie in it
+        timeout-minutes: 5
         run: |
           set -euo pipefail
           mkdir -p "$RUNNER_TEMP/smoke"

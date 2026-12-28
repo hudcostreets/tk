@@ -113,6 +113,41 @@ export function parseRenderArgs(argv: string[]): RenderOptions {
   return options
 }
 
+/**
+ * Pipes images into `ffmpeg …args`, and fails as soon as it exits. Node destroys a child's stdin when it exits, and a
+ * write after that neither errors nor drains: so wait on the exit as well as the pipe, or a render waits forever
+ */
+export async function encode(images: AsyncIterable<Uint8Array>, args: string[], command = 'ffmpeg'): Promise<void> {
+  const ffmpeg = spawn(command, args, { stdio: ['pipe', 'inherit', 'inherit'] })
+  let gone = false
+  const closed = new Promise<number | null>((resolve, reject) => {
+    ffmpeg.once('error', e => { gone = true; reject(e) })
+    ffmpeg.once('close', code => { gone = true; resolve(code) })
+  })
+  // Settled below; meanwhile a spawn error mustn't go unhandled
+  const settled = closed.then(() => {}, () => {})
+  // EPIPE, when it exits mid-write: how it exited says why
+  ffmpeg.stdin.on('error', () => {})
+  let early = false
+  try {
+    for await (const image of images) {
+      if (!gone && !ffmpeg.stdin.write(image)) await Promise.race([once(ffmpeg.stdin, 'drain').catch(() => {}), settled])
+      if (gone) {
+        early = true
+        break
+      }
+    }
+  } catch (e) {
+    ffmpeg.kill()
+    throw e
+  }
+  ffmpeg.stdin.end()
+  const code = await closed
+  const how = code === null ? `on ${ffmpeg.signalCode}` : `with ${code}`
+  if (early) throw new Error(`${command} exited ${how} before its last frame`)
+  if (code !== 0) throw new Error(`${command} exited ${how}`)
+}
+
 /** WebGL on the CPU, where there may be no GPU (Fargate); newer Chrome needs the last flag to allow it */
 const SWIFTSHADER = ['--enable-webgl', '--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader']
 
@@ -142,29 +177,23 @@ export async function renderMovie(o: RenderOptions): Promise<RenderedMovie> {
     async function* shots(type: 'jpeg' | 'png') {
       for (let i = 0; i < frames; i++) {
         await page.evaluate(i => (window.__movie as MoviePage).seek(i), i)
-        yield [i, await page.screenshot(type === 'png' ? { type } : { type, quality: 95 })] as const
+        yield await page.screenshot(type === 'png' ? { type } : { type, quality: 95 })
         onFrame(i + 1, frames)
       }
     }
     if (video) {
       await mkdir(dirname(o.output), { recursive: true })
-      const ffmpeg = spawn('ffmpeg', [
-        '-y', '-loglevel', 'error', '-f', 'image2pipe', '-framerate', `${fps}`, '-i', '-',
+      await encode(shots('jpeg'), [
+        // JPEGs, said rather than guessed: ffmpeg guesses from the pipe's first 2KB, which fails when that holds several
+        '-y', '-loglevel', 'error', '-f', 'image2pipe', '-c:v', 'mjpeg', '-framerate', `${fps}`, '-i', '-',
         // Chrome's JPEGs are full range, which ffmpeg would otherwise carry through (yuvj420p): convert to the usual, limited
         '-vf', 'scale=out_range=tv',
         '-c:v', 'libx264', '-crf', '20', '-preset', 'slow', '-pix_fmt', 'yuv420p', '-movflags', '+faststart', o.output,
-      ], { stdio: ['pipe', 'inherit', 'inherit'] })
-      const done = once(ffmpeg, 'close')
-      const failed = once(ffmpeg, 'error').then(([e]) => { throw e })
-      for await (const [, jpeg] of shots('jpeg')) {
-        if (!ffmpeg.stdin.write(jpeg)) await Promise.race([once(ffmpeg.stdin, 'drain'), failed])
-      }
-      ffmpeg.stdin.end()
-      const [code] = await Promise.race([done, failed])
-      if (code) throw new Error(`ffmpeg exited with ${code}`)
+      ])
     } else {
       await mkdir(o.output, { recursive: true })
-      for await (const [i, png] of shots('png')) await writeFile(`${o.output}/${String(i).padStart(4, '0')}.png`, png)
+      let i = 0
+      for await (const png of shots('png')) await writeFile(`${o.output}/${String(i++).padStart(4, '0')}.png`, png)
     }
     const movie: RenderedMovie = { url: o.url, output: o.output, width: o.width, height: o.height, scale: o.scale, frames, fps, seconds: frames / fps }
     await writeFile(video ? `${o.output}.json` : `${o.output}/movie.json`, `${JSON.stringify(movie, null, 2)}\n`)

@@ -1,5 +1,45 @@
+import { setTimeout } from 'node:timers/promises'
 import { describe, expect, it } from 'vitest'
-import { parseRenderArgs, viewport } from '../src/render.js'
+import { encode, parseRenderArgs, viewport } from '../src/render.js'
+
+/** `n` frames (`0,`, `1,`, …), a couple of ms apart as screenshots would be */
+function frames(n: number) {
+  let taken = 0
+  async function* images() {
+    for (let i = 0; i < n; i++) {
+      await setTimeout(2)
+      taken++
+      yield new TextEncoder().encode(`${i},`)
+    }
+  }
+  return { images: images(), taken: () => taken }
+}
+
+/** `sh -c script`, standing in for ffmpeg */
+const sh = (images: AsyncIterable<Uint8Array>, script: string) => encode(images, ['-c', script], 'sh')
+const error = (p: Promise<unknown>) => p.then(() => null, (e: Error) => e.message)
+
+describe('encode', () => {
+  it('hands ffmpeg every frame, and fails if it does', async () => {
+    const expect3 = 'test "$(cat)" = "0,1,2,"'
+    expect([await error(sh(frames(3).images, expect3)), await error(sh(frames(4).images, expect3))]).toEqual([null, 'sh exited with 1'])
+  })
+  it('fails as soon as ffmpeg exits, rather than waiting on a pipe it no longer reads', { timeout: 10_000 }, async () => {
+    const { images, taken } = frames(1000)
+    expect(await error(sh(images, 'head -c 1 > /dev/null; exit 3'))).toBe('sh exited with 3 before its last frame')
+    // When it notices depends on timing, but it's long before the last frame
+    expect(taken()).toBeLessThan(1000)
+  })
+  it('fails if ffmpeg exits cleanly before its last frame, or isn\'t there', { timeout: 10_000 }, async () => {
+    expect([
+      await error(sh(frames(1000).images, 'exit 0')),
+      await error(encode(frames(3).images, [], 'tk-movie-no-ffmpeg')),
+    ]).toEqual([
+      'sh exited with 0 before its last frame',
+      'spawn tk-movie-no-ffmpeg ENOENT',
+    ])
+  })
+})
 
 describe('parseRenderArgs', () => {
   it('reads a size, scale and output, with defaults', () => {
