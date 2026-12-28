@@ -33,11 +33,11 @@ In React, `useMoviePage(page | null)` (from `tk-movie/react`) puts it there. Els
   - `paintDom(ctx, root)` paints an element's subtree where the browser laid it out:
     - canvases;
     - backgrounds, with their corner radius, and linear gradients (a color key);
-    - text, word by word (tabular numbers character by character, since a canvas has none);
+    - text, word by word. A canvas can't use a font's tabular figures, so text with `tabular-nums` goes character by character, each centered in the cell the layout gave it, as fonts center a tabular 1;
     - inline SVG (a sparkline, a clock face): shapes with their fill, stroke, caps, joins and dashes, non-scaling strokes, and `<text>` at its `x` and `y` with its anchor and baseline;
     - opacity, multiplied down the tree.
 
-    It skips borders, shadows, images, filters, transforms on HTML, z-index (it paints in document order), radial gradients, and SVG's `<use>`, `<image>`, gradients, clip paths and `<tspan>` positions. It's njt's, with ctbk's SVG, gradients and opacity. On the demo's movie page, its frames differ from screenshots by anti-aliasing, and by the glyphs of tabular figures: a canvas can't pick them, so a `1` looks different in some fonts.
+    It skips borders, shadows, images, filters, transforms on HTML, z-index (it paints in document order), radial gradients, and SVG's `<use>`, `<image>`, gradients, clip paths and `<tspan>` positions. It's njt's, with ctbk's SVG, gradients and opacity. On the demo's movie page, its frames differ from screenshots by anti-aliasing.
   - `drawCanvases(ctx, [mapCanvas, deckCanvas])` draws canvases alone, each over the whole frame.
   - Draw after a seek: deck's canvas is 300×150 until its first draw.
 - **Pixels.** A WebGL canvas keeps its pixels for `drawImage` only with `preserveDrawingBuffer`. Deck's does by default (luma.gl). MapLibre's needs `canvasContextAttributes: { preserveDrawingBuffer: true }`, in movie mode at least.
