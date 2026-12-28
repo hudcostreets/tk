@@ -4,7 +4,7 @@ import { type MoviePage } from './page.js';
 /**
  * `window.__movie` while `page` isn't null, e.g. `useMoviePage(movie ? { frames, fps, seek, draw } : null)`. What's put
  * there stays the same object, reading `page` as of the latest render, so an exporter can hold on to it, and `page` can
- * be a new object each render.
+ * be a new object each render. Pass null until `frames` and `fps` are final: exporters read them once, before recording.
  */
 export declare function useMoviePage(page: MoviePage | null): void;
 /**
