@@ -36,5 +36,10 @@ export declare function viewport(width: number, height: number, scale: number): 
     height: number;
 };
 export declare function parseRenderArgs(argv: string[]): RenderOptions;
+/**
+ * Pipes images into `ffmpeg …args`, and fails as soon as it exits. Node destroys a child's stdin when it exits, and a
+ * write after that neither errors nor drains: so wait on the exit as well as the pipe, or a render waits forever
+ */
+export declare function encode(images: AsyncIterable<Uint8Array>, args: string[], command?: string): Promise<void>;
 export declare function renderMovie(o: RenderOptions): Promise<RenderedMovie>;
 //# sourceMappingURL=render.d.ts.map
