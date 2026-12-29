@@ -36,7 +36,7 @@ So tk ships the infrastructure as a Pulumi component, and each project runs it i
   - `run.py`: ctbk's `batch/movies/run.py`, made generic (below), and `test_run.py`, against a stand-in renderer;
   - `smoke.html`: a three-frame movie, which the workflow renders in the image before pushing it.
 - **`.github/workflows/ci.yml`** runs `pytest` in `movie/infra` (both packages' tests), beside the JS job.
-- **`.github/workflows/movie-runner.yml`:** on pushes that change `movie/runner/`, `js/packages/tk-movie/` or the lockfile, and on dispatch, builds `linux/amd64`, renders `smoke.html` in it (and checks the MP4 with ffprobe), then pushes `ghcr.io/hudcostreets/tk-movie-runner:<sha8>` using `GITHUB_TOKEN`, and prints the digest to pin. No AWS role, and nothing builds the multi-GB image on a laptop. The image must be public for Batch to pull it without credentials.
+- **`.github/workflows/movie-runner.yml`:** on pushes that change `movie/runner/`, `js/packages/tk-movie/` or the lockfile, and on dispatch, builds `linux/amd64`, renders `smoke.html` in it (and checks the MP4 with ffprobe), then pushes `ghcr.io/hudcostreets/tk-movie-runner:<sha8>` using `GITHUB_TOKEN`, and prints the digest to pin. No AWS role, and nothing builds the multi-GB image on a laptop. The image must be public for Batch to pull it without credentials, and it is (since 2026-12-28). GHCR packages start private, and the hudcostreets org first had to allow public packages (Settings → Packages → Package creation).
 
 ## `MovieService`
 
@@ -133,7 +133,7 @@ pulumi.export('movie_gateway_url', movies.gateway_url)
    - The `aws/ssm` key's policy allows `kms:Decrypt` through SSM to every principal in the account (`kms:ViaService` `ssm.us-east-1.amazonaws.com`), so `ssm:GetParameter` is all the gateway needs.
    - The image's smoke render found two `tk-movie-render` bugs, both fixed in `encode`, with tests. First, ffmpeg guessed its input's format from the pipe's first 2KB, which fails when that holds several small JPEGs (the smoke page's solid colors; a real page's frames are tens of KB), so it's now told `mjpeg`. Second, when ffmpeg exited early the render waited forever: Node destroys a child's stdin on exit, and a later write neither errors nor drains. The first run hung 2½ hours before it was cancelled; the workflow now has timeouts (5 minutes for the render, 30 for the job).
    - **Moved to phase 2:** the GHCR-vs-ECR start time. Batch keeps no ctbk movie jobs from its last renders, so there's no ECR timing to compare yet. ctbk's ECR image is 1.48 GB compressed. During ctbk's switch-over, run one render on each queue and compare `startedAt - createdAt`. If the GHCR pull adds much to a render, `MovieService` gets an optional ECR repository, and the project's CI copies the image into it (`crane copy`).
-2. **ctbk** (its spec, `specs/tk-movie.md` Part 4): a `MovieService` beside its live movie stack, then its Worker on `tk-movie/worker`, then the old resources retired. Each apply needs Ryan's OK.
+2. **ctbk** (its spec, `specs/tk-movie.md` Part 4): a `MovieService` beside its live movie stack, then its Worker on `tk-movie/worker`, then the old resources retired. Each apply needs Ryan's OK. The `MovieService` is applied (2026-12-28: 20 resources created) and the preview Worker is on `tk-movie/worker`; next is an end-to-end export from the public image.
 3. **njt** (a spec from tk, when it wants hosted export): its own Pulumi project with a `MovieService`, and its Worker's routes.
 
 ## Acceptance
