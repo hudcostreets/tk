@@ -75,7 +75,7 @@ It also reads jc-taxes' older `value:hex,value:hex…`. Stops without a space re
 | `marks` | `{ value, label? }[]`: ticks under the bar, e.g. each year, labeled or not. They replace the labels at the bar's ends. A mark at an end has its label run inward, so it stays inside the bar's width. |
 | `format` | Values as the site writes them: the ends, tips, and the selected stop's. |
 | `step` | Values snap to multiples of it from the domain's low end. By default a thousandth of the domain, rounded down to a power of 10. |
-| `floor` | `{ name, color, ratio }[]`: colors the ramp should stand out from, e.g. the background at 3:1 and a mean line at 2.5:1. A mark whose color is under one gets a ⚠, whose tip names the colors ("2024 (#6068b5) is 2.47:1 against the mean line (#333333), under 2.5:1"). Without marks, the stops are checked. |
+| `floor` | `{ name, color, ratio }[]`: colors the ramp should stand out from, e.g. the background at 3:1 and a mean line at 2.5:1. Marks under one have their ticks in the warning color. Neighbors under the same floor share one ⚠, over a bracket from the first to the last, in a row under the labels; its tip says how bad it gets ("2011–2018 are under 3:1 against the background (#111111): 1.04:1 at worst, 2014 (#161616)", for `greys`). A lone one names its color ("2024 (#6068b5) is 2.47:1 against the mean line (#333333), under 2.5:1"). Without marks, the stops are checked. |
 | `Tip` | A tooltip component, e.g. `tk-tooltip`'s `Tooltip`. Without it, `title`s. |
 | `label` | The bar's name for screen readers: "Color ramp". |
 
@@ -92,7 +92,7 @@ Set these on the editor, an ancestor, or `:root`. Defaults follow the text color
 | `--tk-gr-handle-width`, `--tk-gr-handle-border` | `0.75em`, `white` |
 | `--tk-gr-selected` | `Highlight`: the outline of the selected handle, and of a focused one |
 | `--tk-gr-mark-fg` | `currentColor` at 75%: marks and the end labels |
-| `--tk-gr-warn` | `#e0a000`: the ⚠ |
+| `--tk-gr-warn` | `#e0a000`: the ⚠, its bracket, and the ticks of marks under a floor |
 | `--tk-gr-gap`, `--tk-gr-font-size` | `0.5em`, `0.85em` |
 | `--tk-gr-control-bg`, `--tk-gr-control-fg` | tk-toggle's `--tk-tg-bg` and `--tk-tg-fg`, else `transparent` and `inherit`: the buttons, selects and value input |
 | `--tk-gr-control-border`, `--tk-gr-control-radius` | `--tk-tg-border`, `--tk-tg-radius`, else `currentColor` at 40%, `4px` |
@@ -102,7 +102,7 @@ Set these on the editor, an ancestor, or `:root`. Defaults follow the text color
 
 The controls fall back to tk-toggle's variables, so a site that styles its toggles (as path does) gets matching controls without more CSS. The rules are single classes, so a site's own rules override them easily.
 
-Classes, for anything else: `.tk-gr`, `.tk-gr-controls`, `.tk-gr-bar`, `.tk-gr-handle` (with `data-selected`), `.tk-gr-marks`, `.tk-gr-mark` (with `data-low-contrast`, and `data-end` at an end), `.tk-gr-control`, `.tk-gr-warn`, `.tk-gr-ends`, `.tk-gr-stop`, `.tk-gr-stop-value`.
+Classes, for anything else: `.tk-gr`, `.tk-gr-controls`, `.tk-gr-bar`, `.tk-gr-handle` (with `data-selected`), `.tk-gr-marks`, `.tk-gr-mark` (with `data-low-contrast`, and `data-end` at an end), `.tk-gr-control`, `.tk-gr-warnings`, `.tk-gr-warn-run` (with `data-end` for a lone one at an end), `.tk-gr-warn`, `.tk-gr-ends`, `.tk-gr-stop`, `.tk-gr-stop-value`.
 
 ## Size
 

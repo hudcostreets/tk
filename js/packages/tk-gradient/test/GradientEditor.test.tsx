@@ -210,22 +210,40 @@ describe('GradientEditor', () => {
     expect([before, changes.at(-1), screen.queryByRole('button', { name: 'Reset' })]).toEqual([null, 'viridis', null])
   })
 
-  it('warns on marks under a contrast floor, naming the colors; end marks\' labels run inward', () => {
+  it('warns once per run of marks under the same floor, in a row of its own; end marks\' labels run inward', () => {
+    const years = Array.from({ length: 16 }, (_, i) => 2011 + i)
     render(
       <Harness
         start="greys"
         domain={[2011, 2026]}
         format={String}
-        marks={[{ value: 2011, label: '2011' }, { value: 2020, label: '2020' }, { value: 2026, label: '2026' }]}
-        floor={[{ name: 'the background', color: '#111', ratio: 3 }]}
+        marks={years.map(y => ({ value: y, label: y % 5 === 1 ? String(y) : '' }))}
+        floor={[{ name: 'the background', color: '#111', ratio: 3 }, { name: 'the mean line', color: '#eee', ratio: 2.5 }]}
       />,
     )
     const marks = [...document.querySelectorAll('.tk-gr-mark')]
-    expect(marks.map(m => [m.textContent, m.hasAttribute('data-low-contrast'), m.getAttribute('data-end'), m.querySelector('.tk-gr-warn')?.getAttribute('title') ?? null])).toEqual([
-      ['2011⚠', true, 'start', '2011 (#000000) is 1.11:1 against the background (#111111), under 3:1'],
-      ['2020', false, null, null],
-      ['2026', false, 'end', null],
+    const runs = [...document.querySelectorAll('.tk-gr-warn-run')] as HTMLElement[]
+    expect([
+      marks.filter(m => m.textContent).map(m => [m.textContent, m.getAttribute('data-end')]),
+      marks.flatMap((m, i) => m.hasAttribute('data-low-contrast') ? [years[i]] : []),
+      runs.map(r => [r.style.left, r.style.width, r.getAttribute('data-end'), r.querySelector('.tk-gr-warn')!.getAttribute('title')]),
+    ]).toEqual([
+      [['2011', 'start'], ['2016', null], ['2021', null], ['2026', 'end']],
+      [2011, 2012, 2013, 2014, 2015, 2016, 2017, 2018, 2022, 2023, 2024, 2025, 2026],
+      [
+        ['0%', '46.667%', null, '2011–2018 are under 3:1 against the background (#111111): 1.04:1 at worst, 2014 (#161616)'],
+        ['73.333%', '26.667%', null, '2022–2026 are under 2.5:1 against the mean line (#eeeeee): 1.04:1 at worst, 2025 (#e9e9e9)'],
+      ],
     ])
+  })
+
+  it('warns on a lone mark at an end, inward, and on stops when there are no marks', () => {
+    render(<Harness start="greys" domain={[2011, 2026]} format={String} floor={[{ name: 'the background', color: '#111', ratio: 3 }]} />)
+    const runs = [...document.querySelectorAll('.tk-gr-warn-run')] as HTMLElement[]
+    expect([
+      document.querySelectorAll('.tk-gr-mark').length,
+      runs.map(r => [r.style.left, r.style.width, r.getAttribute('data-end'), r.querySelector('.tk-gr-warn')!.getAttribute('title')]),
+    ]).toEqual([0, [['0%', '0%', 'start', '2011 (#000000) is 1.11:1 against the background (#111111), under 3:1']]])
   })
 
   it('puts tips in a `Tip`, and no `title`s', () => {

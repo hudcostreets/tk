@@ -130,4 +130,11 @@ path is on dist `c7071cb` (path `1d3edf7`, local). A "Colors" button with a swat
 - **End labels overflowed:** marks at the bar's ends were centered on them, so half of each label stuck out, and was clipped at phone width. Now a mark at an end (`data-end`) runs its label inward. As a Pixel 7, 2011 and 2026 sit 5 px inside the editor.
 - **Native controls** looked off beside path's styled ones, in dark mode especially. Each button, select and the value input now has the class `tk-gr-control`, styled by `--tk-gr-control-*` variables that fall back to tk-toggle's `--tk-tg-*`. A site that styles its toggles gets matching controls.
 
+Then path was on dist `23a6e53` (path `97bc4a8`, local), and both fixes worked, but inward end labels exposed a new overlap. With `?mv=viridis` every year has a ⚠, so an end's label ran across its neighbor's tick, where that neighbor's ⚠ was drawn. Fixed by moving warnings out of the labels:
+- **Warnings have a row of their own**, under the labels, reserved whenever `floor` is given, so a preset that starts failing doesn't shift the layout.
+- **Neighbors under the same floor share one ⚠**, over a bracket from the first to the last. Its tip gives the range, the floor and the worst ("2011–2018 are under 3:1 against the background (#111111): 1.04:1 at worst, 2014 (#161616)"). A lone one keeps the old message, and at an end it runs inward.
+- **Each mark under a floor has its tick in the warning color**, so which years fail still shows without the tips.
+
+As a Pixel 7 and at desktop width, in dark mode, viridis and greys each show two ⚠s, with no label or ⚠ overlapping another.
+
 Still to come: jc-taxes.

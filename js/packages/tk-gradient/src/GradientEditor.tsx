@@ -239,14 +239,27 @@ export function GradientEditor({
     return p <= 0 ? 'start' : p >= 1 ? 'end' : undefined
   }
 
-  // Warnings: on the marks, or without them on the stops
-  const checked = (marks ?? stops.map(([v]) => ({ value: v }))).map(m => {
+  // Warnings: on the marks, or without them on the stops. Neighbors under the same floor share one ⚠, so dense marks
+  // (a year each) don't crowd the labels
+  const checked = [...marks ?? stops.map(([v]) => ({ value: v }))].sort((a, b) => a.value - b.value).map(m => {
     const color = colorAt(g, m.value, along)
     return { ...m, color, low: lowContrast(color, floors) }
   })
-  const warning = ({ value: v, color, low }: (typeof checked)[number]) => low && (
-    `${fmt(v)} (${color}) is ${ratio(low.ratio)}:1 against ${low.floor.name} (${normalHex(low.floor.color)}), under ${low.floor.ratio}:1`
-  )
+  type Checked = (typeof checked)[number]
+  const runs: Checked[][] = []
+  checked.forEach((m, k) => {
+    if (!m.low) return
+    if (checked[k - 1]?.low?.floor === m.low.floor) runs.at(-1)!.push(m)
+    else runs.push([m])
+  })
+  const against = (f: Floor) => `${f.name} (${normalHex(f.color)})`
+  function warning(run: Checked[]): string {
+    const worst = run.reduce((a, b) => b.low!.ratio < a.low!.ratio ? b : a)
+    const { floor: f, ratio: r } = worst.low!
+    return run.length === 1
+      ? `${fmt(worst.value)} (${worst.color}) is ${ratio(r)}:1 against ${against(f)}, under ${f.ratio}:1`
+      : `${fmt(run[0]!.value)}–${fmt(run.at(-1)!.value)} are under ${f.ratio}:1 against ${against(f)}: ${ratio(r)}:1 at worst, ${fmt(worst.value)} (${worst.color})`
+  }
 
   const showPresets = Object.keys(sitePresets ?? {}).length > 0
   const reset = initial !== undefined && !sameRamp(value, initial)
@@ -324,23 +337,33 @@ export function GradientEditor({
         ), i))}
       </div>
 
-      {(marks?.length || floors.length > 0) && (
+      {marks?.length ? (
         <div className="tk-gr-marks">
-          {checked.map((m, k) => {
-            const warn = warning(m)
-            const mark = (
-              <span
-                key={k}
-                className="tk-gr-mark"
-                {...warn ? { 'data-low-contrast': '' } : {}}
-                {...end(m.value) ? { 'data-end': end(m.value) } : {}}
-                style={{ left: pct(position(m.value, along)) }}
-              >
-                {'label' in m ? m.label : null}
-                {warn && tip(warn, <span className="tk-gr-warn" role="img" aria-label={warn} {...Tip ? {} : { title: warn }}>⚠</span>)}
+          {checked.map((m, k) => (
+            <span
+              key={k}
+              className="tk-gr-mark"
+              {...m.low ? { 'data-low-contrast': '' } : {}}
+              {...end(m.value) ? { 'data-end': end(m.value) } : {}}
+              style={{ left: pct(position(m.value, along)) }}
+            >
+              {'label' in m ? m.label : null}
+            </span>
+          ))}
+        </div>
+      ) : null}
+
+      {floors.length > 0 && (
+        <div className="tk-gr-warnings">
+          {runs.map((run, k) => {
+            const [p0, p1] = [position(run[0]!.value, along), position(run.at(-1)!.value, along)]
+            const text = warning(run)
+            const at = p1 <= 0 ? 'start' : p0 >= 1 ? 'end' : undefined
+            return (
+              <span key={k} className="tk-gr-warn-run" {...at ? { 'data-end': at } : {}} style={{ left: pct(p0), width: pct(p1 - p0) }}>
+                {tip(text, <span className="tk-gr-warn" role="img" aria-label={text} {...Tip ? {} : { title: text }}>⚠</span>)}
               </span>
             )
-            return mark
           })}
         </div>
       )}
