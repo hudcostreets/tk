@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
-  PRESETS, colorAt, contrast, crop, cssGradient, forTheme, minContrast, mix, position, rampCodec, resolve, reversed, same,
-  sameRamp, sample, valueAt, type Gradient, type Presets,
+  PRESETS, colorAt, contrast, crop, cssGradient, forTheme, lookup, minContrast, mix, parseHex, position, rampCodec, resolve,
+  reversed, same, sameRamp, sample, valueAt, type Gradient, type Presets,
 } from '../src/core.js'
 
 const BW: Gradient = { stops: [[0, '#000000'], [1, '#ffffff']] }
@@ -64,6 +64,29 @@ describe('sample and cssGradient', () => {
     const points = [...css.matchAll(/(#[0-9a-f]{6}) ([\d.]+)%/g)].map(([, color, at]) => [color, +at!])
     expect([points.length, points[0], points.find(([, at]) => at === 30), points.at(-1)])
       .toEqual([34, ['#000000', 0], ['#ff0000', 30], ['#ffffff', 100]])
+  })
+})
+
+describe('lookup', () => {
+  it('gives the nearest of `n` samples; outside the domain, its ends; `NaN`, the low end', () => {
+    const at = lookup(BW, {}, 3)
+    expect([0, 0.2, 0.3, 0.9, 2, -1, NaN].map(at)).toEqual([
+      [0, 0, 0], [0, 0, 0], [99, 99, 99], [255, 255, 255], [255, 255, 255], [0, 0, 0], [0, 0, 0],
+    ])
+  })
+
+  it("is within 1/255 of `colorAt`, on jc-taxes' log ramp for total dollars per block", () => {
+    const g: Gradient = { stops: [[0, '#606060'], [250e3, '#ff0000'], [1e6, '#ffd91a'], [6e6, '#00ff00']], space: 'rgb' }
+    const along = { domain: [0, 20e6], scale: 'log' } as const
+    const at = lookup(g, along)
+    const N = 10_000
+    let worst = 0
+    for (let i = 0; i < N; i++) {
+      const v = (i / (N - 1)) ** 3 * 21e6
+      const [a, b] = [at(v), parseHex(colorAt(g, v, along))]
+      worst = Math.max(worst, ...a.map((c, k) => Math.abs(c - b[k]!)))
+    }
+    expect([worst, at(250e3), at(6e6)]).toEqual([1, [255, 0, 0], [0, 255, 0]])
   })
 })
 
