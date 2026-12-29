@@ -22,12 +22,12 @@ function useDark(scheme: string): boolean {
 /** A ramp's value in a URL, as a link would carry it */
 const param = (name: string, encoded: string | undefined) => encoded === undefined ? '(none: the default)' : `?${new URLSearchParams({ [name]: encoded })}`
 
-// Years, as path colors them: two shades of its blue, or Inferno without its darkest (or, in light mode, lightest) part
+// Years, as path colors them: two shades of its blue, or Inferno's crimson-to-orange band, which clears both floors in both themes
 
 const YEARS = [2011, 2026] as const
 const PATH_PRESETS: Presets = {
   shades: { dark: { stops: [[0, '#5b63b0'], [1, '#8189d6']] }, light: { stops: [[0, '#8189d6'], [1, '#5b63b0']] } },
-  hues: { dark: crop(PRESETS.inferno, [0.37, 1]), light: crop(PRESETS.inferno, [0.36, 0.6]) },
+  hues: crop(PRESETS.inferno, [0.5, 0.65]),
   ...PRESETS,
 }
 const BACKGROUND = { dark: '#1b1b1f', light: '#ffffff' }
@@ -43,8 +43,8 @@ function Years({ dark }: { dark: boolean }) {
     <section>
       <h2>Years, as path colors them</h2>
       <p>
-        Presets of the site's own ("shades", "hues") before tk-gradient's, each themed: switch the theme and a preset
-        follows it, while edited stops stay. Marks for the years; a warning (⚠) where a year's color is under 3:1 against
+        Presets of the site's own ("shades", themed, and "hues") before tk-gradient's: switch the theme and a themed
+        preset follows it, while edited stops stay. Marks for the years; a warning (⚠) where a year's color is under 3:1 against
         the background or 2.5:1 against the mean line. Values snap to whole years.
       </p>
       <GradientEditor

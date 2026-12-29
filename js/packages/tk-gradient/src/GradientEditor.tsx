@@ -100,6 +100,7 @@ function NumberField({ value, onValue, step, domain: [lo, hi], label }: {
   return (
     <input
       type="number"
+      className="tk-gr-control"
       aria-label={label}
       value={shown}
       step={step}
@@ -232,6 +233,12 @@ export function GradientEditor({
     }
   }
 
+  /** A mark at an end of the bar: its label sits inside the bar's width, rather than centered on the end */
+  const end = (v: number) => {
+    const p = position(v, along)
+    return p <= 0 ? 'start' : p >= 1 ? 'end' : undefined
+  }
+
   // Warnings: on the marks, or without them on the stops
   const checked = (marks ?? stops.map(([v]) => ({ value: v }))).map(m => {
     const color = colorAt(g, m.value, along)
@@ -250,7 +257,7 @@ export function GradientEditor({
         {showPresets && (
           <label>
             <span>Preset</span>
-            <select value={named?.name ?? ''} onChange={e => { setSelected(null); onChange(e.target.value) }}>
+            <select className="tk-gr-control" value={named?.name ?? ''} onChange={e => { setSelected(null); onChange(e.target.value) }}>
               {!named && <option value="" disabled>Custom</option>}
               {Object.keys(presets).map(name => <option key={name} value={name}>{name}</option>)}
             </select>
@@ -259,6 +266,7 @@ export function GradientEditor({
         {reverse && tip('Reverse the ramp', (
           <button
             type="button"
+            className="tk-gr-control"
             aria-label="Reverse"
             {...Tip ? {} : { title: 'Reverse the ramp' }}
             onClick={() => {
@@ -270,7 +278,7 @@ export function GradientEditor({
         {spaces && (
           <label>
             <span>Mix in</span>
-            <select value={g.space ?? 'oklab'} onChange={e => onChange({ stops, space: e.target.value as Space })}>
+            <select className="tk-gr-control" value={g.space ?? 'oklab'} onChange={e => onChange({ stops, space: e.target.value as Space })}>
               {SPACES.map(s => <option key={s} value={s}>{s === 'rgb' ? 'sRGB' : s === 'oklab' ? 'OKLab' : 'OKLCH'}</option>)}
             </select>
           </label>
@@ -278,14 +286,14 @@ export function GradientEditor({
         {onScale && (
           <label>
             <span>Scale</span>
-            <select value={scale} onChange={e => onScale(e.target.value as Scale)}>
+            <select className="tk-gr-control" value={scale} onChange={e => onScale(e.target.value as Scale)}>
               {SCALES.map(s => <option key={s} value={s}>{s}</option>)}
             </select>
           </label>
         )}
-        {tip('Add a stop', <button type="button" aria-label="Add a stop" {...Tip ? {} : { title: 'Add a stop' }} onClick={add}>+</button>)}
+        {tip('Add a stop', <button type="button" className="tk-gr-control" aria-label="Add a stop" {...Tip ? {} : { title: 'Add a stop' }} onClick={add}>+</button>)}
         {reset && tip('Back to the default', (
-          <button type="button" aria-label="Reset" {...Tip ? {} : { title: 'Back to the default' }} onClick={() => onChange(initial)}>↺</button>
+          <button type="button" className="tk-gr-control" aria-label="Reset" {...Tip ? {} : { title: 'Back to the default' }} onClick={() => onChange(initial)}>↺</button>
         ))}
       </div>
 
@@ -321,7 +329,13 @@ export function GradientEditor({
           {checked.map((m, k) => {
             const warn = warning(m)
             const mark = (
-              <span key={k} className="tk-gr-mark" {...warn ? { 'data-low-contrast': '' } : {}} style={{ left: pct(position(m.value, along)) }}>
+              <span
+                key={k}
+                className="tk-gr-mark"
+                {...warn ? { 'data-low-contrast': '' } : {}}
+                {...end(m.value) ? { 'data-end': end(m.value) } : {}}
+                style={{ left: pct(position(m.value, along)) }}
+              >
                 {'label' in m ? m.label : null}
                 {warn && tip(warn, <span className="tk-gr-warn" role="img" aria-label={warn} {...Tip ? {} : { title: warn }}>⚠</span>)}
               </span>
@@ -352,6 +366,7 @@ export function GradientEditor({
           {tip('Remove this stop', (
             <button
               type="button"
+              className="tk-gr-control"
               aria-label="Remove this stop"
               {...Tip ? {} : { title: 'Remove this stop' }}
               disabled={stops.length <= 2}

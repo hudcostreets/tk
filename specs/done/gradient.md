@@ -124,4 +124,10 @@ Checks:
 - **Playwright as a Pixel 7:** a tap adds a stop; a touch drag moves one without scrolling; a vertical swipe on the bar scrolls 78 px and adds nothing.
 - **Size:** 2.6 kB gzipped for the core with presets; 5.4 kB with the editor.
 
-Still to come: path adopts it (the "Hues" button becomes a swatch that opens the editor), then jc-taxes.
+## path's adoption (2026-12-29)
+
+path is on dist `c7071cb` (path `1d3edf7`, local). A "Colors" button with a swatch of the ramp opens the editor inline. Its "hues" is `crop(PRESETS.inferno, [0.5, 0.65])`, the crimson-to-orange band that clears both of its floors in both themes. A bare `?mv` decodes to "hues", for old links, and its Worker's cards read the same param. It needed no API changes. Two layout notes, both taken:
+- **End labels overflowed:** marks at the bar's ends were centered on them, so half of each label stuck out, and was clipped at phone width. Now a mark at an end (`data-end`) runs its label inward. As a Pixel 7, 2011 and 2026 sit 5 px inside the editor.
+- **Native controls** looked off beside path's styled ones, in dark mode especially. Each button, select and the value input now has the class `tk-gr-control`, styled by `--tk-gr-control-*` variables that fall back to tk-toggle's `--tk-tg-*`. A site that styles its toggles gets matching controls.
+
+Still to come: jc-taxes.

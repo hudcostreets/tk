@@ -210,20 +210,21 @@ describe('GradientEditor', () => {
     expect([before, changes.at(-1), screen.queryByRole('button', { name: 'Reset' })]).toEqual([null, 'viridis', null])
   })
 
-  it('warns on marks under a contrast floor, naming the colors', () => {
+  it('warns on marks under a contrast floor, naming the colors; end marks\' labels run inward', () => {
     render(
       <Harness
         start="greys"
         domain={[2011, 2026]}
         format={String}
-        marks={[{ value: 2011, label: '2011' }, { value: 2026, label: '2026' }]}
+        marks={[{ value: 2011, label: '2011' }, { value: 2020, label: '2020' }, { value: 2026, label: '2026' }]}
         floor={[{ name: 'the background', color: '#111', ratio: 3 }]}
       />,
     )
     const marks = [...document.querySelectorAll('.tk-gr-mark')]
-    expect(marks.map(m => [m.textContent, m.hasAttribute('data-low-contrast'), m.querySelector('.tk-gr-warn')?.getAttribute('title') ?? null])).toEqual([
-      ['2011⚠', true, '2011 (#000000) is 1.11:1 against the background (#111111), under 3:1'],
-      ['2026', false, null],
+    expect(marks.map(m => [m.textContent, m.hasAttribute('data-low-contrast'), m.getAttribute('data-end'), m.querySelector('.tk-gr-warn')?.getAttribute('title') ?? null])).toEqual([
+      ['2011⚠', true, 'start', '2011 (#000000) is 1.11:1 against the background (#111111), under 3:1'],
+      ['2020', false, null, null],
+      ['2026', false, 'end', null],
     ])
   })
 
