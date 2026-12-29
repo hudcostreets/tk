@@ -65,6 +65,15 @@ describe('Tooltip', () => {
     expect([tips(), clicks, ref.current === button, button.className]).toEqual([['Entries'], ['child'], true, 'mine'])
   })
 
+  it('a function for `content` is called only while the tip is open', async () => {
+    const user = userEvent.setup()
+    const calls: string[] = []
+    render(<Tooltip content={() => { calls.push('A'); return 'Built' }} delay={0}><button>In</button></Tooltip>)
+    const idle = [...calls]
+    await user.hover(screen.getByRole('button'))
+    expect([idle, tips(), [...new Set(calls)]]).toEqual([[], ['Built'], ['A']])
+  })
+
   it('wraps anything but one element in a span', async () => {
     const user = userEvent.setup()
     const { container } = render(<Tooltip content="Explained" delay={0}>plain text</Tooltip>)

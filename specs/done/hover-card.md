@@ -44,3 +44,22 @@ How it differs from a tooltip:
 - crashes can replace the MUI `Tooltip` around `MapInset` when it moves its tooltips to `tk-tooltip`.
 
 Tell the electeds session when a dist commit has it.
+
+## Built (2026-12-29)
+
+All five asks, in `tk-tooltip` (README's `HoverCard` section). Choices made on the way:
+- **Its own export**, `HoverCard`, not a `card` preset of `Tooltip`: its open state differs (focus waits the delay; the pointer leaving doesn't close a card the keyboard is in), and so do its role and focus handling. It shares `Tooltip`'s box, positioning and child handling.
+- **Props:** `content`, `children`, `placement` (`'top-start'`), `delay` (400), `closeDelay` (200), `onIntent`, `arrow`, `width` (sets `--tk-card-width`), `cardProps`. Always `interactive`-style (safe polygon) and `mouseOnly`; no pin.
+- **A function for `content`** is rendered as a component of its own, so it can call hooks (a query), mounted only while open. `Tooltip` takes one too.
+- **ARIA:** the card is a non-modal `dialog`; the link gets `aria-haspopup="dialog"` and `aria-expanded`.
+- **Keyboard:** Floating UI's non-modal focus manager puts the card in the tab order after the link: Tab goes in, and Tab from its last link goes on to what follows the link, closing it. Escape from inside goes back to the link (the card does that itself: the manager's own return would also focus the link when a hover-opened card closes with nothing focused). The manager is in `HoverCard.tsx`, so a site that imports only `Tooltip` doesn't bundle it; `HoverCard` adds about 4 kB gzipped.
+- **In a `TooltipGroup`:** a card waits its own delay, not the group's 80 ms, and opens at once while another tip or card in the group is open. Then `onIntent` gets no head start, so the card shows its loading state briefly.
+- **Styling:** `.tk-card`, `.tk-card-arrow`, `.tk-card-ref`; `--tk-card-{width,bg,fg,border,padding,font-size,line-height,radius,shadow,z}`. Colors default to the tip's variables.
+- **Demo:** "Cards over links" in `js/demo`: people with a photo stand-in and a link, fetched after 350 ms, once with `onIntent` and once without.
+
+Checked:
+- tests: 8 for the card, including a test of a tap, plus one for `Tooltip`'s function content. Each of three deliberate breakages (no `mouseOnly`, the group's delay, focus opening at once) fails exactly its test.
+- in Chrome: hover, the pointer moving into the card, closing 200 ms after leaving, and Tab in, out and Escape.
+- in Playwright as a Pixel 7: a tap goes to the link, and opens no card.
+
+happy-dom counts a tap's focus as `:focus-visible`, which no browser does, so the tap test says otherwise.

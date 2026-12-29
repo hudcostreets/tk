@@ -1,8 +1,8 @@
-import { StrictMode, useRef, useState, type ReactNode } from 'react'
+import { StrictMode, useEffect, useRef, useState, type ReactNode } from 'react'
 import { createRoot } from 'react-dom/client'
 import { MultiSelect, solo, toggle, type Empty, type Group, type Item, type MultiSelectProps } from 'tk-multi-select'
 import 'tk-multi-select/style.css'
-import { AnchorTooltip, Tooltip, TooltipGroup, pointAt } from 'tk-tooltip'
+import { AnchorTooltip, HoverCard, Tooltip, TooltipGroup, pointAt } from 'tk-tooltip'
 import 'tk-tooltip/style.css'
 import './demo.css'
 import { Catalogs } from './catalog.js'
@@ -207,6 +207,72 @@ const TABLE = [
   { row: 'Row C', values: [1530, 1498, 1611] },
 ]
 
+interface Person { id: string, name: string, office: string, since: number, color: string }
+const PEOPLE: Person[] = [
+  { id: 'okafor', name: 'Ada Okafor', office: 'Council Member, Ward 3', since: 2019, color: '#4d92fb' },
+  { id: 'reyes', name: 'Luis Reyes', office: 'Mayor', since: 2022, color: '#d93a30' },
+  { id: 'chen', name: 'Mei Chen', office: 'State Senator, District 31', since: 2016, color: '#65c100' },
+]
+
+/** A photo stand-in: initials on a disc. */
+function avatar({ name, color }: Person): string {
+  const initials = name.split(' ').map(w => w[0]).join('')
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48"><circle cx="24" cy="24" r="24" fill="${color}"/>`
+    + `<text x="24" y="30" text-anchor="middle" font-family="sans-serif" font-size="17" fill="white">${initials}</text></svg>`
+  return `data:image/svg+xml,${encodeURIComponent(svg)}`
+}
+
+/** A fetch that takes 350 ms, once per key: a stand-in for a query. */
+const fetched = new Map<string, Promise<Person>>()
+function fetchPerson(key: string, id: string): Promise<Person> {
+  let person = fetched.get(key)
+  if (!person) {
+    person = new Promise(resolve => setTimeout(() => resolve(PEOPLE.find(p => p.id === id)!), 350))
+    fetched.set(key, person)
+  }
+  return person
+}
+
+function PersonCard({ fetchKey, id }: { fetchKey: string, id: string }) {
+  const [person, setPerson] = useState<Person>()
+  useEffect(() => {
+    let live = true
+    void fetchPerson(fetchKey, id).then(p => { if (live) setPerson(p) })
+    return () => { live = false }
+  }, [fetchKey, id])
+  if (!person) return <span className="loading">Loading…</span>
+  return (
+    <div className="person">
+      <img src={avatar(person)} alt="" width={48} height={48} />
+      <div>
+        <b>{person.name}</b>
+        <span>{person.office}, since {person.since}</span>
+        <a href={`#${person.id}`}>Full profile</a>
+      </div>
+    </div>
+  )
+}
+
+/** The people as links with cards. `intent`: fetch as the pointer lands, rather than when the card opens. */
+function People({ intent }: { intent: boolean }) {
+  const row = intent ? 'intent' : 'open'
+  return (
+    <TooltipGroup>
+      {PEOPLE.map(({ id, name }, i) => (
+        <span key={id}>
+          {i ? ', ' : ''}
+          <HoverCard
+            content={() => <PersonCard fetchKey={`${row}:${id}`} id={id} />}
+            {...intent ? { onIntent: () => void fetchPerson(`${row}:${id}`, id) } : {}}
+          >
+            <a href={`#${id}`}>{name}</a>
+          </HoverCard>
+        </span>
+      ))}
+    </TooltipGroup>
+  )
+}
+
 function Tooltips() {
   return (
     <>
@@ -235,6 +301,12 @@ function Tooltips() {
           <Tooltip content={<>Pinned, its text can be selected and its <a href="#tk-tooltip">links</a> clicked</>} pinnable><span className="pin">Pinnable text</span></Tooltip>
           <Tooltip content="Stays 300 ms after the pointer leaves (closeDelay)" closeDelay={300}><button>Lingers</button></Tooltip>
         </div>
+      </section>
+      <section>
+        <h2>Cards over links</h2>
+        <p><code>HoverCard</code> opens after 400 ms of hover or keyboard focus, and stays 200 ms after the pointer leaves, so it can move in. Tab from an open card's link goes into the card. A click (or a tap, which opens no card) goes where the link goes. Each card's content is a function, built when it opens. In a <code>TooltipGroup</code>, the next name's card opens at once.</p>
+        <div className="row"><span><People intent /></span> <span>Fetched as the pointer lands (<code>onIntent</code>): opens full</span></div>
+        <div className="row"><span><People intent={false} /></span> <span>Fetched when it opens: “Loading…” first, the first time</span></div>
       </section>
       <section>
         <h2>Table cells</h2>

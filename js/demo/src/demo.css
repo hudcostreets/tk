@@ -149,3 +149,20 @@ p {
   border: 0;
   transform-origin: 0 0;
 }
+.person {
+  display: flex;
+  gap: 0.75em;
+  align-items: flex-start;
+}
+.person img {
+  flex: none;
+  border-radius: 50%;
+}
+.person > div {
+  display: flex;
+  flex-direction: column;
+  gap: 0.15em;
+}
+.loading {
+  opacity: 0.65;
+}
