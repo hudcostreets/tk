@@ -166,3 +166,10 @@ p {
 .loading {
   opacity: 0.65;
 }
+svg.years {
+  display: block;
+  width: 100%;
+  max-width: 24rem;
+  margin-top: 0.75rem;
+  border-radius: 4px;
+}

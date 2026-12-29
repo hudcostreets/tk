@@ -9,7 +9,7 @@ export default defineConfig({
   // The packages' source, so edits show without a build
   resolve: {
     alias: [
-      ...['tk-catalog', 'tk-movie', 'tk-multi-select', 'tk-replay', 'tk-toggle', 'tk-tooltip'].map(pkg => ({ find: new RegExp(`^${pkg}$`), replacement: src(pkg) })),
+      ...['tk-catalog', 'tk-gradient', 'tk-movie', 'tk-multi-select', 'tk-replay', 'tk-toggle', 'tk-tooltip'].map(pkg => ({ find: new RegExp(`^${pkg}$`), replacement: src(pkg) })),
       ...['react', 'record'].map(entry => ({ find: new RegExp(`^tk-movie/${entry}$`), replacement: src('tk-movie').replace(/index\.ts$/, `${entry}.ts`) })),
     ],
   },

@@ -6,6 +6,7 @@ import { AnchorTooltip, HoverCard, Tooltip, TooltipGroup, pointAt } from 'tk-too
 import 'tk-tooltip/style.css'
 import './demo.css'
 import { Catalogs } from './catalog.js'
+import { Gradients } from './gradients.js'
 import { Replay } from './replay.js'
 import { Toggles } from './toggles.js'
 
@@ -361,6 +362,7 @@ function App() {
         <a href="#tk-catalog"><code>tk-catalog</code></a>
         <a href="#tk-multi-select"><code>tk-multi-select</code></a>
         <a href="#tk-replay"><code>tk-replay</code></a>
+        <a href="#tk-gradient"><code>tk-gradient</code></a>
       </p>
       <h1 id="tk-tooltip"><code>tk-tooltip</code></h1>
       <Tooltips />
@@ -446,6 +448,8 @@ function App() {
       />
       <h1 id="tk-replay"><code>tk-replay</code></h1>
       <Replay />
+      <h1 id="tk-gradient"><code>tk-gradient</code></h1>
+      <Gradients scheme={scheme} />
     </main>
   )
 }

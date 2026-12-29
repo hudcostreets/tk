@@ -88,7 +88,40 @@ Whether a button opens it in a popover or drawer (path) or it sits in a settings
   - `?mv` links still open "Hues".
 - **jc-taxes**: its `GradientEditor` and `gradient.ts` give way to this, and its `?c=` links keep working.
 
-## Open
+## Open, as decided
 
-- **Name**: `tk-gradient`, or `tk-colorbar`?
-- **A customized ramp when the theme changes**: path applies it to both themes. jc-taxes saves one per theme in `localStorage`. Should the editor take a side, or leave it to the site?
+- **Name**: `tk-gradient`. In Plotly, a "colorbar" is a chart's legend, not the ramp; jc-taxes already calls it a gradient.
+- **A customized ramp when the theme changes**: left to the site. The editor is controlled. A ramp that names a themed preset follows the theme; stops don't. path can keep one ramp for both themes, and jc-taxes one per theme. The demo's jc-taxes ramp follows the theme while it's still that theme's default.
+
+## Built (2026-12-29)
+
+`js/packages/tk-gradient`: `tk-gradient` (core and editor) and `tk-gradient/core` (no React, for Workers).
+
+Choices made while building:
+- **A `Ramp` is a gradient or a preset's name.** A name ending `_r` is that preset reversed. `resolve(ramp, presets, { dark, domain, scale })` gives the gradient. Presets' stops are fractions of the bar, so one preset fits any domain; a gradient's stops are in the domain's units.
+- **`crop(g, [from, to])`**, not in the spec: path's "Hues" is `crop(PRESETS.inferno, [0.37, 1])` in dark mode and `[0.36, 0.6]` in light. Mixing is linear in each space, so a crop matches the original to within a hex digit.
+- **The codec is `rampCodec({ init, presets, space })`.** Stops are written `value hex …`, with the space first unless it's the codec's: `?c=oklch+0+5b63b0+1+8189d6`. A preset is its name. jc-taxes passes `space: 'rgb'`, so its old links, without a space, mix as they did.
+- **Presets have 11 stops.** That's within 14/255 of d3-scale-chromatic's tables (13 for inferno), about as near as Plotly's own 10-stop scales. 17 stops came within 9, but made 17 handles.
+- **`floor` is per color**, `{ name, color, ratio }[]`, for path's two floors (3:1 against the background, 2.5:1 against the mean line). Marks are checked, or the stops when there are none. Ratios in warnings round down ("2.47:1, under 2.5:1").
+- **Keys move a stop 1% of the bar (Shift: 10%), and at least a `step`.** 1% of 15 years is less than a year, so at whole years a key did nothing until this.
+- **Focus and selection follow a stop** that a drag, a key or the value field moves past a neighbor, and one added. A removed stop's neighbor gets them.
+- **"+"** adds a stop in the widest gap, for the keyboard. It's always shown; the other controls are opt-in.
+- **The end labels give way to `marks`**, which label the same ends.
+
+Checks:
+- **`mix` against Color.js 0.7.1** (`Color.mix`, clipped to sRGB): no difference on 3,000 random pairs in each space. Its fixed points are in the tests.
+- **Tests:** 45 in the package; the workspace has 280 in 30 files.
+  - Three of them came from bugs that showed up in Chrome, each failing before its fix: keys at whole years, focus after a drag past a neighbor, and two pointer moves before a render. The last moved the neighbor: the stops came from the last render, while the index came from a ref.
+  - A fourth, from writing the tests: the value field was keyed by the stop's index, so it remounted mid-typing when a value passed a neighbor.
+- **Chrome (desktop):**
+  - mouse drags on a sqrt scale ($31.6 at 56% along);
+  - a click on the bar adds a stop in the color there, focused without a focus ring;
+  - arrow keys at whole years;
+  - `greys` warns at the years expected;
+  - the theme switch flips `shades` and keeps edited stops;
+  - a warning's tip;
+  - a drag past two neighbors keeps the stop and focus.
+- **Playwright as a Pixel 7:** a tap adds a stop; a touch drag moves one without scrolling; a vertical swipe on the bar scrolls 78 px and adds nothing.
+- **Size:** 2.6 kB gzipped for the core with presets; 5.4 kB with the editor.
+
+Still to come: path adopts it (the "Hues" button becomes a swatch that opens the editor), then jc-taxes.
