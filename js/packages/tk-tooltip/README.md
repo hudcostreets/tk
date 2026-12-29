@@ -1,6 +1,6 @@
 # `tk-tooltip`
 
-A React tooltip on [Floating UI]. It opens on hover and on keyboard focus, and Escape closes it. Options let the pointer move into it, pin it open with a click, target a whole table cell, or open neighbors at once. It also comes as renderers for the tooltip slots in other libraries: use-kbd's `SpeedDial` and `ShortcutsModal`, `@rdub/file-tree`, and `tk-multi-select`.
+A React tooltip on [Floating UI]. It opens on hover and on keyboard focus, and Escape closes it. Options let the pointer move into it, pin it open with a click, target a whole table cell, or open neighbors at once. It also comes as renderers for the tooltip slots in other libraries: use-kbd's `SpeedDial` and `ShortcutsModal`, `@rdub/file-tree`, and `tk-multi-select`. A `HoverCard` opens richer content over a link: who someone is, or a small map of a place.
 
 ```tsx
 import { Tooltip } from 'tk-tooltip'
@@ -15,7 +15,7 @@ import 'tk-tooltip/style.css'
 
 | Prop | |
 |---|---|
-| `content` | What the tip says: any React content. Without it (`null`, `undefined`, `false`, `''`), `children` render alone |
+| `content` | What the tip says: any React content, or a function returning it, called only while the tip is open (as a component of its own, so it may use hooks). Without it (`null`, `undefined`, `false`, `''`), `children` render alone |
 | `children` | What the tip is about. One element gets the tip's ref and handlers, keeping its own `onClick` and ref, so it has to pass the ref on to a DOM element; in development, a console warning names a component that doesn't (development as the bundler's `process.env.NODE_ENV` says, as for React; production builds drop the warning). Anything else (text, several elements) is wrapped in a `<span class="tk-tip-ref">` |
 | `placement` | `'top'` by default, `'right'` with `cell` |
 | `delay` | Milliseconds of hover before it opens: `80`. Keyboard focus opens it at once; a click's focus doesn't, since a button keeps focus after it's clicked |
@@ -32,9 +32,36 @@ On a touch screen, a tap opens a tip. After a tap, the browser sends the mouse e
 
 A disabled `<button>` gets no pointer events in some browsers. To explain why one is disabled, wrap it, or use `aria-disabled` instead.
 
+## `HoverCard`
+
+A card over a link, as GitHub's over user and repo links: who someone is, or a small map of a place. The pointer rests on the link (`delay`, 400 ms), or keyboard focus lands on it, and the card opens. It stays 200 ms after the pointer leaves (`closeDelay`), so the pointer can move into it, and as long as keyboard focus is in it. Tab from the link goes into an open card, and from its last link on to what follows the link. Escape closes it, and from inside the card goes back to the link. A click still goes where the link goes, and a tap does too, opening no card: so a card shouldn't hold the only copy of what it says. The page it links to should have all of it.
+
+```tsx
+import { HoverCard } from 'tk-tooltip'
+
+<HoverCard content={() => <PersonCard id={id} />} onIntent={() => void queryClient.prefetchQuery(personQuery(id))}>
+  <a href={`/people/${id}`}>{name}</a>
+</HoverCard>
+```
+
+| Prop | |
+|---|---|
+| `content` | What the card shows. A function is called only while the card is open, as a component of its own, so it may use hooks: a query for what it shows then runs when a card opens, not for every link on the page. Without content, `children` render alone |
+| `children` | What the card is about, usually a link. As with `Tooltip`, one element gets the card's ref and handlers and keeps its own. Anything else is wrapped in a focusable `<span class="tk-card-ref">` |
+| `onIntent` | Called as the pointer enters (not a finger), or keyboard focus lands, before the delay ends: start fetching then, and the card opens full. It's called on each entry: with react-query, give the query a `staleTime`, or `prefetchQuery` fetches again each time |
+| `placement` | `'top-start'`: above the link, aligned with its start, or below it where there's no room |
+| `delay`, `closeDelay` | `400`, `200` |
+| `width` | Pixels, or any CSS length: sets `--tk-card-width` (default `20em`). It narrows where the viewport has less room |
+| `arrow` | Draw an arrow to the link |
+| `cardProps` | Attributes for the card's element, e.g. an `aria-label`. The card is a non-modal `dialog`, and the link says it has one (`aria-haspopup`, and `aria-expanded` while it's open) |
+
+In a `TooltipGroup`, once one of its tips or cards is open, the next card opens at once, as tips do. Otherwise a card waits its own delay, not the group's. Opening at once leaves `onIntent` no head start, so a card whose data is still on its way shows what its content shows while loading.
+
+A focus that comes from a click or tap opens no card, as with tips: the browser doesn't count it as visible (`:focus-visible`). happy-dom does, so a test of a tap there should say otherwise, as tk-tooltip's own do. Checked with Playwright as a Pixel 7: a tap on a card's link goes there, and opens no card.
+
 ## `TooltipGroup`
 
-Around the page, or a row of buttons, or a table: once one tip is open, moving onto another opens it at once, so scanning a row doesn't wait out the delay at each. Its `delay` replaces the tips' own (default `80`).
+Around the page, or a row of buttons, or a table: once one tip is open, moving onto another opens it at once, so scanning a row doesn't wait out the delay at each. Its `delay` replaces the tips' own (default `80`). A `HoverCard` in it keeps its own, but opens at once while another tip or card in the group is open.
 
 ## In other libraries' slots
 
@@ -73,11 +100,22 @@ Tips are in a portal, so set these on `:root` or a theme selector. Defaults foll
 | `--tk-tip-z` | `10000`: above use-kbd's modals (`9999`), and so inside its shortcuts modal, as well as `tk-multi-select`'s list (`1000`) |
 | `--tk-tip-pin-hint`, `--tk-tip-unpin-hint` | `"click to pin"`, `"pinned · Esc or click elsewhere to close"`; on touch screens (`pointer: coarse`), `"tap to pin"`, `"pinned · tap elsewhere to close"`. `none` hides them |
 
-Classes, for anything else: `.tk-tip` (with `data-interactive`, `data-pinnable` and `data-pinned`), `.tk-tip-arrow`, `.tk-tip-ref` (with `data-pinnable`).
+`HoverCard`'s:
+
+| Variable | Default |
+|---|---|
+| `--tk-card-width` | `20em`, or a card's `width`. It also stays inside the viewport |
+| `--tk-card-bg`, `--tk-card-fg`, `--tk-card-border` | The tip's: `--tk-tip-bg`, `--tk-tip-fg`, `--tk-tip-border`, so a theme that sets those sets both |
+| `--tk-card-padding`, `--tk-card-font-size`, `--tk-card-line-height`, `--tk-card-radius`, `--tk-card-shadow` | `0.75em 1em`, `0.875rem`, `1.45`, `8px`, a deeper shadow than a tip's |
+| `--tk-card-z` | `--tk-tip-z` |
+
+Classes, for anything else: `.tk-tip` (with `data-interactive`, `data-pinnable` and `data-pinned`), `.tk-tip-arrow`, `.tk-tip-ref` (with `data-pinnable`); `.tk-card`, `.tk-card-arrow`, `.tk-card-ref`.
 
 ## Size
 
 Floating UI is most of it: about 18 kB gzipped for everything `Tooltip` uses, or 12 kB for `AnchorTooltip`'s part alone. A site that imports only `AnchorTooltip` gets the smaller one, since bundlers drop what's unused. Once any page uses `Tooltip`, though, bundlers put all of Floating UI in a chunk shared with the page that uses `AnchorTooltip`, since it's one module. Putting `AnchorTooltip` in a module of its own would save under 1 kB of that (measured with Vite 8, 2026-12-27), so it isn't split.
+
+`HoverCard` adds about 4 kB gzipped, mostly Floating UI's focus manager, which Tab into a card needs. Only sites that import `HoverCard` get it: a bundle of `Tooltip` alone has none of it (measured with Vite 8, 2026-12-29).
 
 ## Where it came from
 

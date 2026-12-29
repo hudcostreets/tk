@@ -1,4 +1,4 @@
-import { jsx as _jsx, jsxs as _jsxs, Fragment as _Fragment } from "react/jsx-runtime";
+import { Fragment as _Fragment, jsx as _jsx, jsxs as _jsxs } from "react/jsx-runtime";
 import { FloatingArrow, FloatingPortal, NextFloatingDelayGroup, arrow as arrowTo, autoUpdate, flip, offset, safePolygon, shift, size, useDismiss, useFloating, useFocus, useHover, useInteractions, useMergeRefs, useNextDelayGroup, useRole, } from '@floating-ui/react';
 import { cloneElement, isValidElement, useCallback, useEffect, useLayoutEffect, useRef, useState, version, } from 'react';
 import { DEV } from './dev.js';
@@ -29,16 +29,16 @@ export function pointAt(x, y, within) {
 }
 /** The delay before a tip opens, when none is given. */
 const DELAY = 80;
-function cls(...names) {
+export function cls(...names) {
     return names.filter(Boolean).join(' ');
 }
 /** The ref an element was given. React 19 keeps it in `props`; React 18 on the element, where 19 warns on reading it. */
-function refOf(element) {
+export function refOf(element) {
     return Number(version.split('.')[0]) >= 19
         ? element.props.ref
         : element.ref;
 }
-function middleware(arrowRef) {
+export function middleware(arrowRef) {
     return [
         offset(arrowRef ? 8 : 6),
         flip({ padding: 8 }),
@@ -53,11 +53,19 @@ function middleware(arrowRef) {
         ...arrowRef ? [arrowTo({ element: arrowRef })] : [],
     ];
 }
-/** The tip itself, in a portal so no ancestor's `overflow` clips it. */
-function Box({ setFloating, floatingStyles, context, arrowRef, arrow, maxWidth, props, tipProps = {}, children }) {
+/** A length for a custom property: pixels, or any CSS length. */
+export function length(name, value) {
+    return value === undefined ? {} : { [name]: typeof value === 'number' ? `${value}px` : value };
+}
+/** `content`, called if it's a function: here, so its hooks are its own, and run only while it's open. */
+export function Content({ content }) {
+    return _jsx(_Fragment, { children: typeof content === 'function' ? content() : content });
+}
+/** The tip or card itself, in a portal so no ancestor's `overflow` clips it. */
+export function Box({ kind, setFloating, floatingStyles, context, arrowRef, arrow, vars, props, tipProps = {}, around, children }) {
     const { className, style, ...rest } = tipProps;
-    const width = maxWidth === undefined ? {} : { '--tk-tip-max-width': typeof maxWidth === 'number' ? `${maxWidth}px` : maxWidth };
-    return (_jsx(FloatingPortal, { children: _jsxs("div", { ref: setFloating, ...rest, ...props, className: cls('tk-tip', className), style: { ...style, ...width, ...floatingStyles }, children: [children, arrow && _jsx(FloatingArrow, { ref: arrowRef, context: context, className: "tk-tip-arrow", strokeWidth: 1 })] }) }));
+    const box = (_jsxs("div", { ref: setFloating, ...rest, ...props, className: cls(`tk-${kind}`, className), style: { ...style, ...vars, ...floatingStyles }, children: [children, arrow && _jsx(FloatingArrow, { ref: arrowRef, context: context, className: `tk-${kind}-arrow`, strokeWidth: 1 })] }));
+    return _jsx(FloatingPortal, { children: around ? around(box) : box });
 }
 /** A tip on hover or keyboard focus (not on a click's focus), closed by Escape. */
 export function Tooltip({ content, children, placement, delay = DELAY, closeDelay = 0, interactive = false, pinnable = false, cell = false, mouseOnly = false, arrow = false, maxWidth, tipProps, }) {
@@ -110,12 +118,12 @@ export function Tooltip({ content, children, placement, delay = DELAY, closeDela
         : own;
     return (_jsxs(_Fragment, { children: [child
                 ? cloneElement(child, { ...getReferenceProps({ ...child.props, ...onClick ? { onClick } : {} }), ref })
-                : (_jsx("span", { className: "tk-tip-ref", ref: ref, ...cell || pinnable ? { tabIndex: 0 } : {}, ...pinnable ? { 'data-pinnable': '' } : {}, ...getReferenceProps(onClick ? { onClick } : {}), children: children })), open && (_jsx(Box, { setFloating: setFloating, floatingStyles: floatingStyles, context: context, arrowRef: arrowRef, arrow: arrow, maxWidth: maxWidth, props: {
+                : (_jsx("span", { className: "tk-tip-ref", ref: ref, ...cell || pinnable ? { tabIndex: 0 } : {}, ...pinnable ? { 'data-pinnable': '' } : {}, ...getReferenceProps(onClick ? { onClick } : {}), children: children })), open && (_jsx(Box, { kind: "tip", setFloating: setFloating, floatingStyles: floatingStyles, context: context, arrowRef: arrowRef, arrow: arrow, vars: length('--tk-tip-max-width', maxWidth), props: {
                     ...getFloatingProps(),
                     ...interactive || pinned ? { 'data-interactive': '' } : {},
                     ...pinnable ? { 'data-pinnable': '' } : {},
                     ...pinned ? { 'data-pinned': '' } : {},
-                }, tipProps: tipProps, children: content }))] }));
+                }, tipProps: tipProps, children: _jsx(Content, { content: content }) }))] }));
 }
 function withClose(delay, close) {
     if (!close)
@@ -124,7 +132,7 @@ function withClose(delay, close) {
 }
 /** In development, say so when a child element never passes the tip's ref on to a DOM element, which leaves the tip
  *  with nothing to open on: e.g. a component that takes only its own props. Once per tip. */
-function useDroppedRefWarning(child, target) {
+export function useDroppedRefWarning(child, target) {
     const warned = useRef(false);
     useEffect(() => {
         if (!DEV || !child || target.current || warned.current)
@@ -156,7 +164,7 @@ export function AnchorTooltip({ title, anchor, placement = 'left', arrow = false
         else
             setPositionReference(anchor);
     }, [setReference, setPositionReference, anchor]);
-    return (_jsx(Box, { setFloating: setFloating, floatingStyles: floatingStyles, context: context, arrowRef: arrowRef, arrow: arrow, maxWidth: maxWidth, props: { role: 'tooltip' }, tipProps: tipProps, children: title }));
+    return (_jsx(Box, { kind: "tip", setFloating: setFloating, floatingStyles: floatingStyles, context: context, arrowRef: arrowRef, arrow: arrow, vars: length('--tk-tip-max-width', maxWidth), props: { role: 'tooltip' }, tipProps: tipProps, children: title }));
 }
 /** `Tooltip` taking `title` for `content`: use-kbd's `TooltipComponent` (in `ShortcutsModal`), and MUI's shape. */
 export function TitleTooltip({ title, ...props }) {

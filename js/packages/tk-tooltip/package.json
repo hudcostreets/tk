@@ -1,7 +1,7 @@
 {
   "name": "tk-tooltip",
   "version": "0.0.0",
-  "description": "A React tooltip on Floating UI: hover and keyboard focus, optionally pinned open by a click, on a table cell, or swapping between neighbors at once; plus renderers for other libraries' tooltip slots.",
+  "description": "A React tooltip on Floating UI: hover and keyboard focus, optionally pinned open by a click, on a table cell, or swapping between neighbors at once; a hover card over links; plus renderers for other libraries' tooltip slots.",
   "type": "module",
   "exports": {
     ".": {

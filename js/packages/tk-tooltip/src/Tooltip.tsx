@@ -13,6 +13,10 @@ import { DEV } from './dev.js'
 /** Attributes for the tip's element, including `data-*` ones. */
 export type TipElementProps = HTMLAttributes<HTMLDivElement> & { [data: `data-${string}`]: string | number | boolean | undefined }
 
+/** What a tip or card shows. A function is called only while it's open, as a component of its own, so it may use
+ *  hooks: e.g. a query for what it shows, run when it opens rather than for every target on the page. */
+export type TipContent = ReactNode | (() => ReactNode)
+
 /** How a tip looks and where it goes: shared by `Tooltip` and `AnchorTooltip`. */
 export interface TipLook {
   placement?: Placement
@@ -25,8 +29,9 @@ export interface TipLook {
 }
 
 export interface TooltipProps extends TipLook {
-  /** What the tip says. Without it (`null`, `undefined`, `false` or `''`), `children` render alone. */
-  content: ReactNode
+  /** What the tip says, or a function that returns it, called only while the tip is open. Without it (`null`,
+   *  `undefined`, `false` or `''`), `children` render alone. */
+  content: TipContent
   /** What the tip is about. One element gets the tip's ref and handlers, keeping its own: it has to pass the ref on to
    *  a DOM element. Anything else (text, several elements) is wrapped in a `<span>`. */
   children: ReactNode
@@ -81,18 +86,18 @@ export function pointAt(x: number, y: number, within?: Element): VirtualElement 
 /** The delay before a tip opens, when none is given. */
 const DELAY = 80
 
-function cls(...names: (string | false | undefined)[]): string {
+export function cls(...names: (string | false | undefined)[]): string {
   return names.filter(Boolean).join(' ')
 }
 
 /** The ref an element was given. React 19 keeps it in `props`; React 18 on the element, where 19 warns on reading it. */
-function refOf(element: ReactElement): Ref<Element> | undefined {
+export function refOf(element: ReactElement): Ref<Element> | undefined {
   return Number(version.split('.')[0]) >= 19
     ? (element.props as { ref?: Ref<Element> }).ref
     : (element as unknown as { ref?: Ref<Element> }).ref
 }
 
-function middleware(arrowRef: RefObject<SVGSVGElement | null> | null): Middleware[] {
+export function middleware(arrowRef: RefObject<SVGSVGElement | null> | null): Middleware[] {
   return [
     offset(arrowRef ? 8 : 6),
     flip({ padding: 8 }),
@@ -108,31 +113,44 @@ function middleware(arrowRef: RefObject<SVGSVGElement | null> | null): Middlewar
   ]
 }
 
+/** A length for a custom property: pixels, or any CSS length. */
+export function length(name: string, value: number | string | undefined): Record<string, string> {
+  return value === undefined ? {} : { [name]: typeof value === 'number' ? `${value}px` : value }
+}
+
+/** `content`, called if it's a function: here, so its hooks are its own, and run only while it's open. */
+export function Content({ content }: { content: TipContent }) {
+  return <>{typeof content === 'function' ? content() : content}</>
+}
+
 interface BoxProps {
+  /** `tip` or `card`: the element's class (`tk-tip`, `tk-card`), and its arrow's */
+  kind: 'tip' | 'card'
   setFloating: (el: HTMLElement | null) => void
   floatingStyles: CSSProperties
   context: FloatingContext
   arrowRef: RefObject<SVGSVGElement | null>
   arrow: boolean
-  maxWidth: number | string | undefined
+  /** Custom properties for the element, e.g. its width */
+  vars: Record<string, string>
   /** The tip element's props: from `getFloatingProps`, or given. */
   props: Record<string, unknown>
   tipProps: TipElementProps | undefined
+  /** Around the element, inside the portal: `HoverCard`'s focus manager. (Here, it would be in every tip's bundle.) */
+  around?: ((box: ReactElement) => ReactElement) | undefined
   children: ReactNode
 }
 
-/** The tip itself, in a portal so no ancestor's `overflow` clips it. */
-function Box({ setFloating, floatingStyles, context, arrowRef, arrow, maxWidth, props, tipProps = {}, children }: BoxProps) {
+/** The tip or card itself, in a portal so no ancestor's `overflow` clips it. */
+export function Box({ kind, setFloating, floatingStyles, context, arrowRef, arrow, vars, props, tipProps = {}, around, children }: BoxProps) {
   const { className, style, ...rest } = tipProps
-  const width = maxWidth === undefined ? {} : { '--tk-tip-max-width': typeof maxWidth === 'number' ? `${maxWidth}px` : maxWidth }
-  return (
-    <FloatingPortal>
-      <div ref={setFloating} {...rest} {...props} className={cls('tk-tip', className)} style={{ ...style, ...width, ...floatingStyles }}>
-        {children}
-        {arrow && <FloatingArrow ref={arrowRef} context={context} className="tk-tip-arrow" strokeWidth={1} />}
-      </div>
-    </FloatingPortal>
+  const box = (
+    <div ref={setFloating} {...rest} {...props} className={cls(`tk-${kind}`, className)} style={{ ...style, ...vars, ...floatingStyles }}>
+      {children}
+      {arrow && <FloatingArrow ref={arrowRef} context={context} className={`tk-${kind}-arrow`} strokeWidth={1} />}
+    </div>
   )
+  return <FloatingPortal>{around ? around(box) : box}</FloatingPortal>
 }
 
 /** A tip on hover or keyboard focus (not on a click's focus), closed by Escape. */
@@ -204,12 +222,13 @@ export function Tooltip({
         )}
       {open && (
         <Box
+          kind="tip"
           setFloating={setFloating}
           floatingStyles={floatingStyles}
           context={context}
           arrowRef={arrowRef}
           arrow={arrow}
-          maxWidth={maxWidth}
+          vars={length('--tk-tip-max-width', maxWidth)}
           props={{
             ...getFloatingProps(),
             ...interactive || pinned ? { 'data-interactive': '' } : {},
@@ -218,7 +237,7 @@ export function Tooltip({
           }}
           tipProps={tipProps}
         >
-          {content}
+          <Content content={content} />
         </Box>
       )}
     </>
@@ -234,7 +253,7 @@ function withClose(delay: Delay, close: number): Delay {
 
 /** In development, say so when a child element never passes the tip's ref on to a DOM element, which leaves the tip
  *  with nothing to open on: e.g. a component that takes only its own props. Once per tip. */
-function useDroppedRefWarning(child: ReactElement | null, target: RefObject<Element | null>) {
+export function useDroppedRefWarning(child: ReactElement | null, target: RefObject<Element | null>) {
   const warned = useRef(false)
   useEffect(() => {
     if (!DEV || !child || target.current || warned.current) return
@@ -268,12 +287,13 @@ export function AnchorTooltip({ title, anchor, placement = 'left', arrow = false
   }, [setReference, setPositionReference, anchor])
   return (
     <Box
+      kind="tip"
       setFloating={setFloating}
       floatingStyles={floatingStyles}
       context={context}
       arrowRef={arrowRef}
       arrow={arrow}
-      maxWidth={maxWidth}
+      vars={length('--tk-tip-max-width', maxWidth)}
       props={{ role: 'tooltip' }}
       tipProps={tipProps}
     >

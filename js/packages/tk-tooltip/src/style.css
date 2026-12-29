@@ -59,3 +59,30 @@
 .tk-tip-ref[data-pinnable] {
   cursor: pointer;
 }
+
+/* `HoverCard`: a card the pointer moves into, with links, a photo or a small map. Colors and the border default to the
+   tip's variables, so a theme that sets those sets both. */
+.tk-card {
+  z-index: var(--tk-card-z, var(--tk-tip-z, 10000));
+  box-sizing: border-box;
+  /* `--tk-tip-room-width`: the space left in the viewport, set as the card is placed */
+  width: min(var(--tk-card-width, 20em), var(--tk-tip-room-width, 100vw - 16px));
+  padding: var(--tk-card-padding, 0.75em 1em);
+  font-size: var(--tk-card-font-size, 0.875rem);
+  line-height: var(--tk-card-line-height, 1.45);
+  text-align: left;
+  white-space: normal;
+  overflow-wrap: break-word;
+  color: var(--tk-card-fg, var(--tk-tip-fg, CanvasText));
+  background: var(--tk-card-bg, var(--tk-tip-bg, Canvas));
+  border: 1px solid var(--tk-card-border, var(--tk-tip-border, color-mix(in srgb, currentColor 25%, transparent)));
+  border-radius: var(--tk-card-radius, 8px);
+  box-shadow: var(--tk-card-shadow, 0 4px 16px rgb(0 0 0 / 0.25));
+}
+.tk-card-arrow {
+  fill: var(--tk-card-bg, var(--tk-tip-bg, Canvas));
+  stroke: var(--tk-card-border, var(--tk-tip-border, color-mix(in srgb, currentColor 25%, transparent)));
+}
+.tk-card-arrow path + path {
+  stroke: var(--tk-card-bg, var(--tk-tip-bg, Canvas));
+}
