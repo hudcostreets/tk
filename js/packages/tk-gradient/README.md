@@ -33,7 +33,7 @@ A `Ramp` is a gradient or a preset's name. Presets' stops are fractions of the b
 | `sample(g, n, along?)` | `n` colors, evenly spaced along the bar. |
 | `cssGradient(g, along?, direction?)` | A `linear-gradient(…)` that matches `colorAt`. In sRGB, the stops alone. In the other spaces, a sample every 1/32 of the bar, and one at each stop. |
 | `resolve(ramp, presets, { dark?, domain?, scale? })` | A ramp's gradient: a preset spread over the domain (and reversed for `_r`), in the theme's version; or the gradient itself. Throws on a name no preset has. |
-| `crop(g, [from, to])` | The part of `g` from `from` to `to`, stretched over 0 to 1, as a preset's stops are. path's hues are `crop(PRESETS.inferno, [0.37, 1])` in dark mode. |
+| `crop(g, [from, to])` | The part of `g` from `from` to `to`, stretched over 0 to 1, as a preset's stops are. path's "hues" is `crop(PRESETS.inferno, [0.5, 0.65])`, the crimson-to-orange band that clears its contrast floors in both themes. |
 | `reversed(g, along?)` | End to end the other way along the bar, keeping the colors. |
 | `mix(a, b, t, space?)` | The color `t` of the way from `a` to `b`. |
 | `position(v, along?)`, `valueAt(p, along?)` | Where a value sits along the bar, 0 to 1, and back. `log` is `log1p` of the distance from the domain's low end, as jc-taxes' map has it, so the low end can be 0. |
@@ -72,7 +72,7 @@ It also reads jc-taxes' older `value:hex,value:hex…`. Stops without a space re
 | `spaces` | Shows a select of the spaces to mix in. |
 | `reverse` | Shows a button that reverses the ramp: a preset by name (`_r`), a gradient by its stops. |
 | `initial` | The default: a reset button shows while the ramp differs from it. |
-| `marks` | `{ value, label? }[]`: ticks under the bar, e.g. each year, labeled or not. They replace the labels at the bar's ends. |
+| `marks` | `{ value, label? }[]`: ticks under the bar, e.g. each year, labeled or not. They replace the labels at the bar's ends. A mark at an end has its label run inward, so it stays inside the bar's width. |
 | `format` | Values as the site writes them: the ends, tips, and the selected stop's. |
 | `step` | Values snap to multiples of it from the domain's low end. By default a thousandth of the domain, rounded down to a power of 10. |
 | `floor` | `{ name, color, ratio }[]`: colors the ramp should stand out from, e.g. the background at 3:1 and a mean line at 2.5:1. A mark whose color is under one gets a ⚠, whose tip names the colors ("2024 (#6068b5) is 2.47:1 against the mean line (#333333), under 2.5:1"). Without marks, the stops are checked. |
@@ -94,8 +94,15 @@ Set these on the editor, an ancestor, or `:root`. Defaults follow the text color
 | `--tk-gr-mark-fg` | `currentColor` at 75%: marks and the end labels |
 | `--tk-gr-warn` | `#e0a000`: the ⚠ |
 | `--tk-gr-gap`, `--tk-gr-font-size` | `0.5em`, `0.85em` |
+| `--tk-gr-control-bg`, `--tk-gr-control-fg` | tk-toggle's `--tk-tg-bg` and `--tk-tg-fg`, else `transparent` and `inherit`: the buttons, selects and value input |
+| `--tk-gr-control-border`, `--tk-gr-control-radius` | `--tk-tg-border`, `--tk-tg-radius`, else `currentColor` at 40%, `4px` |
+| `--tk-gr-control-hover-bg`, `--tk-gr-control-focus` | `--tk-tg-hover-bg`, `--tk-tg-focus`, else `currentColor` at 10%, `currentColor` |
+| `--tk-gr-control-padding`, `--tk-gr-control-font-size` | `0.2em 0.5em`; `--tk-tg-font-size`, else inherited |
+| `--tk-gr-control-disabled-opacity` | `--tk-tg-disabled-opacity`, else `0.4` |
 
-Classes, for anything else: `.tk-gr`, `.tk-gr-controls`, `.tk-gr-bar`, `.tk-gr-handle` (with `data-selected`), `.tk-gr-marks`, `.tk-gr-mark` (with `data-low-contrast`), `.tk-gr-warn`, `.tk-gr-ends`, `.tk-gr-stop`, `.tk-gr-stop-value`.
+The controls fall back to tk-toggle's variables, so a site that styles its toggles (as path does) gets matching controls without more CSS. The rules are single classes, so a site's own rules override them easily.
+
+Classes, for anything else: `.tk-gr`, `.tk-gr-controls`, `.tk-gr-bar`, `.tk-gr-handle` (with `data-selected`), `.tk-gr-marks`, `.tk-gr-mark` (with `data-low-contrast`, and `data-end` at an end), `.tk-gr-control`, `.tk-gr-warn`, `.tk-gr-ends`, `.tk-gr-stop`, `.tk-gr-stop-value`.
 
 ## Size
 
