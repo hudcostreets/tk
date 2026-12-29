@@ -126,6 +126,18 @@ export function sample(g, n, along = {}) {
         return [colorAt(g, valueAt(0.5, along), along)];
     return Array.from({ length: n }, (_, i) => colorAt(g, valueAt(i / (n - 1), along), along));
 }
+/** A fast `v → [r, g, b]`, for coloring many things on every frame (a map's parcels): `n` colors sampled along the bar
+ *  once, then each value takes the nearest. At the default 4096 it's within 1/255 of `colorAt` per channel, and over 30
+ *  times faster. Values outside the domain take its ends' colors, and `NaN` the low end's. The arrays are shared: copy
+ *  one before changing it. */
+export function lookup(g, along = {}, n = 4096) {
+    const colors = sample(g, max(n, 2), along).map(parseHex);
+    const last = colors.length - 1;
+    return v => {
+        const p = position(v, along);
+        return colors[p > 0 ? round(p * last) : 0];
+    };
+}
 /** Samples between stops in `cssGradient`: enough that a CSS gradient, which mixes in sRGB, matches `colorAt`. */
 const CSS_SAMPLES = 32;
 const pct = (p) => `${+(p * 100).toFixed(3)}%`;

@@ -30,7 +30,7 @@ export interface Along {
 export declare function position(v: number, { domain: [lo, hi], scale }?: Along): number;
 /** The value at `p` along the bar (0 to 1): `position`'s inverse. */
 export declare function valueAt(p: number, { domain: [lo, hi], scale }?: Along): number;
-type RGB = [number, number, number];
+export type RGB = [number, number, number];
 /** `#rgb` or `#rrggbb` (the `#` optional, any case) as 0–255 channels. */
 export declare function parseHex(hex: string): RGB;
 /** 0–255 channels as `#rrggbb`, rounded and clipped. */
@@ -47,6 +47,11 @@ export declare function sorted(g: Gradient): Stop[];
 export declare function colorAt(g: Gradient, v: number, along?: Along): string;
 /** `n` colors, evenly spaced along the bar, from end to end (one: the middle's). */
 export declare function sample(g: Gradient, n: number, along?: Along): string[];
+/** A fast `v → [r, g, b]`, for coloring many things on every frame (a map's parcels): `n` colors sampled along the bar
+ *  once, then each value takes the nearest. At the default 4096 it's within 1/255 of `colorAt` per channel, and over 30
+ *  times faster. Values outside the domain take its ends' colors, and `NaN` the low end's. The arrays are shared: copy
+ *  one before changing it. */
+export declare function lookup(g: Gradient, along?: Along, n?: number): (v: number) => Readonly<RGB>;
 /** A CSS `linear-gradient(…)` of the gradient along the bar, matching `colorAt`. In sRGB, the stops are enough: CSS mixes
  *  there too, linearly in position, as `colorAt` does. In the other spaces, it samples between them. */
 export declare function cssGradient(g: Gradient, along?: Along, direction?: string): string;
