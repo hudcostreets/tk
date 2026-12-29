@@ -8,9 +8,10 @@ export function Face({ icon, label }) {
         : _jsxs(_Fragment, { children: [_jsx("span", { className: "tk-tg-icon", "aria-hidden": true, children: icon }), _jsx("span", { className: "tk-tg-sr", children: label })] });
 }
 /** An option's `<label>`, with its radio first. A `Tip` adds its props here, as to any child it wraps; its
- *  `aria-describedby` goes on the radio, which a screen reader announces, rather than on the label. */
+ *  `aria-describedby` goes on the radio, which a screen reader announces, rather than on the label. The styles find the
+ *  radio by its class, not as any `:checked` or `:disabled` inside the label. */
 const Option = forwardRef(function Option({ input, children, 'aria-describedby': describedBy, ...label }, ref) {
-    return (_jsxs("label", { ref: ref, ...label, children: [_jsx("input", { ...input, "aria-describedby": describedBy }), children] }));
+    return (_jsxs("label", { ref: ref, ...label, children: [_jsx("input", { ...input, className: "tk-tg-radio", "aria-describedby": describedBy }), children] }));
 });
 /** A row of options, at most one on: a `<fieldset>` of native radios, so arrow keys, a single tab stop and "2 of 3,
  *  selected" in screen readers come from the browser. */
