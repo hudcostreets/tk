@@ -89,7 +89,32 @@
 .tk-gr-mark[data-end="end"]::before {
   left: calc(100% - 1px);
 }
+/* A mark under a contrast floor */
+.tk-gr-mark[data-low-contrast]::before {
+  border-color: var(--tk-gr-warn, #e0a000);
+}
+/* Warnings, in a row of their own under the marks: one ⚠ per run of neighbors under the same floor, centered over a
+   bracket from the run's first mark to its last. A run of one, at an end, runs inward as end labels do. */
+.tk-gr-warnings {
+  position: relative;
+  height: 1.4em;
+}
+.tk-gr-warn-run {
+  position: absolute;
+  top: 0.2em;
+  display: flex;
+  justify-content: center;
+  border-top: 2px solid var(--tk-gr-warn, #e0a000);
+}
+.tk-gr-warn-run[data-end="start"] {
+  justify-content: flex-start;
+}
+.tk-gr-warn-run[data-end="end"] {
+  justify-content: flex-end;
+}
 .tk-gr-warn {
+  margin-top: 0.1em;
+  line-height: 1;
   color: var(--tk-gr-warn, #e0a000);
   cursor: help;
 }

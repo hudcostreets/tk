@@ -157,22 +157,40 @@ export function GradientEditor({ value, onChange, presets: sitePresets, dark = t
         const p = position(v, along);
         return p <= 0 ? 'start' : p >= 1 ? 'end' : undefined;
     };
-    // Warnings: on the marks, or without them on the stops
-    const checked = (marks ?? stops.map(([v]) => ({ value: v }))).map(m => {
+    // Warnings: on the marks, or without them on the stops. Neighbors under the same floor share one ⚠, so dense marks
+    // (a year each) don't crowd the labels
+    const checked = [...marks ?? stops.map(([v]) => ({ value: v }))].sort((a, b) => a.value - b.value).map(m => {
         const color = colorAt(g, m.value, along);
         return { ...m, color, low: lowContrast(color, floors) };
     });
-    const warning = ({ value: v, color, low }) => low && (`${fmt(v)} (${color}) is ${ratio(low.ratio)}:1 against ${low.floor.name} (${normalHex(low.floor.color)}), under ${low.floor.ratio}:1`);
+    const runs = [];
+    checked.forEach((m, k) => {
+        if (!m.low)
+            return;
+        if (checked[k - 1]?.low?.floor === m.low.floor)
+            runs.at(-1).push(m);
+        else
+            runs.push([m]);
+    });
+    const against = (f) => `${f.name} (${normalHex(f.color)})`;
+    function warning(run) {
+        const worst = run.reduce((a, b) => b.low.ratio < a.low.ratio ? b : a);
+        const { floor: f, ratio: r } = worst.low;
+        return run.length === 1
+            ? `${fmt(worst.value)} (${worst.color}) is ${ratio(r)}:1 against ${against(f)}, under ${f.ratio}:1`
+            : `${fmt(run[0].value)}–${fmt(run.at(-1).value)} are under ${f.ratio}:1 against ${against(f)}: ${ratio(r)}:1 at worst, ${fmt(worst.value)} (${worst.color})`;
+    }
     const showPresets = Object.keys(sitePresets ?? {}).length > 0;
     const reset = initial !== undefined && !sameRamp(value, initial);
     const stop = current === null ? undefined : stops[current];
     return (_jsxs("div", { className: ['tk-gr', className].filter(Boolean).join(' '), children: [_jsxs("div", { className: "tk-gr-controls", children: [showPresets && (_jsxs("label", { children: [_jsx("span", { children: "Preset" }), _jsxs("select", { className: "tk-gr-control", value: named?.name ?? '', onChange: e => { setSelected(null); onChange(e.target.value); }, children: [!named && _jsx("option", { value: "", disabled: true, children: "Custom" }), Object.keys(presets).map(name => _jsx("option", { value: name, children: name }, name))] })] })), reverse && tip('Reverse the ramp', (_jsx("button", { type: "button", className: "tk-gr-control", "aria-label": "Reverse", ...Tip ? {} : { title: 'Reverse the ramp' }, onClick: () => {
                             setSelected(s => s === null ? null : stops.length - 1 - s);
                             onChange(named ? (named.reversed ? named.name : `${named.name}_r`) : reversed(g, along));
-                        }, children: "\u21C4" }))), spaces && (_jsxs("label", { children: [_jsx("span", { children: "Mix in" }), _jsx("select", { className: "tk-gr-control", value: g.space ?? 'oklab', onChange: e => onChange({ stops, space: e.target.value }), children: SPACES.map(s => _jsx("option", { value: s, children: s === 'rgb' ? 'sRGB' : s === 'oklab' ? 'OKLab' : 'OKLCH' }, s)) })] })), onScale && (_jsxs("label", { children: [_jsx("span", { children: "Scale" }), _jsx("select", { className: "tk-gr-control", value: scale, onChange: e => onScale(e.target.value), children: SCALES.map(s => _jsx("option", { value: s, children: s }, s)) })] })), tip('Add a stop', _jsx("button", { type: "button", className: "tk-gr-control", "aria-label": "Add a stop", ...Tip ? {} : { title: 'Add a stop' }, onClick: add, children: "+" })), reset && tip('Back to the default', (_jsx("button", { type: "button", className: "tk-gr-control", "aria-label": "Reset", ...Tip ? {} : { title: 'Back to the default' }, onClick: () => onChange(initial), children: "\u21BA" })))] }), _jsx("div", { ref: bar, className: "tk-gr-bar", role: "group", "aria-label": label, style: { background: cssGradient(g, along) }, onClick: onBarClick, children: stops.map(([v, c], i) => tip(fmt(v), (_jsx("span", { ref: el => { handles.current[i] = el; }, className: "tk-gr-handle", role: "slider", tabIndex: 0, "aria-label": `Stop ${i + 1} of ${stops.length}, ${normalHex(c)}`, "aria-valuemin": lo, "aria-valuemax": hi, "aria-valuenow": v, "aria-valuetext": fmt(v), ...Tip ? {} : { title: fmt(v) }, ...i === current ? { 'data-selected': '' } : {}, style: { left: pct(position(v, along)), background: normalHex(c) }, onPointerDown: e => onHandleDown(i, e), onPointerMove: onHandleMove, onPointerUp: onHandleUp, onPointerCancel: onHandleUp, onClick: e => e.stopPropagation(), onFocus: () => setSelected(i), onKeyDown: e => onHandleKey(i, e) }, i)), i)) }), (marks?.length || floors.length > 0) && (_jsx("div", { className: "tk-gr-marks", children: checked.map((m, k) => {
-                    const warn = warning(m);
-                    const mark = (_jsxs("span", { className: "tk-gr-mark", ...warn ? { 'data-low-contrast': '' } : {}, ...end(m.value) ? { 'data-end': end(m.value) } : {}, style: { left: pct(position(m.value, along)) }, children: ['label' in m ? m.label : null, warn && tip(warn, _jsx("span", { className: "tk-gr-warn", role: "img", "aria-label": warn, ...Tip ? {} : { title: warn }, children: "\u26A0" }))] }, k));
-                    return mark;
+                        }, children: "\u21C4" }))), spaces && (_jsxs("label", { children: [_jsx("span", { children: "Mix in" }), _jsx("select", { className: "tk-gr-control", value: g.space ?? 'oklab', onChange: e => onChange({ stops, space: e.target.value }), children: SPACES.map(s => _jsx("option", { value: s, children: s === 'rgb' ? 'sRGB' : s === 'oklab' ? 'OKLab' : 'OKLCH' }, s)) })] })), onScale && (_jsxs("label", { children: [_jsx("span", { children: "Scale" }), _jsx("select", { className: "tk-gr-control", value: scale, onChange: e => onScale(e.target.value), children: SCALES.map(s => _jsx("option", { value: s, children: s }, s)) })] })), tip('Add a stop', _jsx("button", { type: "button", className: "tk-gr-control", "aria-label": "Add a stop", ...Tip ? {} : { title: 'Add a stop' }, onClick: add, children: "+" })), reset && tip('Back to the default', (_jsx("button", { type: "button", className: "tk-gr-control", "aria-label": "Reset", ...Tip ? {} : { title: 'Back to the default' }, onClick: () => onChange(initial), children: "\u21BA" })))] }), _jsx("div", { ref: bar, className: "tk-gr-bar", role: "group", "aria-label": label, style: { background: cssGradient(g, along) }, onClick: onBarClick, children: stops.map(([v, c], i) => tip(fmt(v), (_jsx("span", { ref: el => { handles.current[i] = el; }, className: "tk-gr-handle", role: "slider", tabIndex: 0, "aria-label": `Stop ${i + 1} of ${stops.length}, ${normalHex(c)}`, "aria-valuemin": lo, "aria-valuemax": hi, "aria-valuenow": v, "aria-valuetext": fmt(v), ...Tip ? {} : { title: fmt(v) }, ...i === current ? { 'data-selected': '' } : {}, style: { left: pct(position(v, along)), background: normalHex(c) }, onPointerDown: e => onHandleDown(i, e), onPointerMove: onHandleMove, onPointerUp: onHandleUp, onPointerCancel: onHandleUp, onClick: e => e.stopPropagation(), onFocus: () => setSelected(i), onKeyDown: e => onHandleKey(i, e) }, i)), i)) }), marks?.length ? (_jsx("div", { className: "tk-gr-marks", children: checked.map((m, k) => (_jsx("span", { className: "tk-gr-mark", ...m.low ? { 'data-low-contrast': '' } : {}, ...end(m.value) ? { 'data-end': end(m.value) } : {}, style: { left: pct(position(m.value, along)) }, children: 'label' in m ? m.label : null }, k))) })) : null, floors.length > 0 && (_jsx("div", { className: "tk-gr-warnings", children: runs.map((run, k) => {
+                    const [p0, p1] = [position(run[0].value, along), position(run.at(-1).value, along)];
+                    const text = warning(run);
+                    const at = p1 <= 0 ? 'start' : p0 >= 1 ? 'end' : undefined;
+                    return (_jsx("span", { className: "tk-gr-warn-run", ...at ? { 'data-end': at } : {}, style: { left: pct(p0), width: pct(p1 - p0) }, children: tip(text, _jsx("span", { className: "tk-gr-warn", role: "img", "aria-label": text, ...Tip ? {} : { title: text }, children: "\u26A0" })) }, k));
                 }) })), !marks?.length && (_jsxs("div", { className: "tk-gr-ends", children: [_jsx("span", { children: fmt(lo) }), _jsx("span", { children: fmt(hi) })] })), stop && current !== null && (_jsxs("div", { className: "tk-gr-stop", children: [_jsx("input", { type: "color", "aria-label": "Stop color", value: normalHex(stop[1]), onChange: e => put(current, [stop[0], e.target.value]) }), _jsx(NumberField, { label: "Stop value", value: stop[0], onValue: v => put(current, [snap(v), stop[1]]), step: step, domain: domain }), format && format(stop[0]) !== String(stop[0]) && _jsx("span", { className: "tk-gr-stop-value", children: format(stop[0]) }), tip('Remove this stop', (_jsx("button", { type: "button", className: "tk-gr-control", "aria-label": "Remove this stop", ...Tip ? {} : { title: 'Remove this stop' }, disabled: stops.length <= 2, onClick: () => remove(current), children: "\u00D7" })))] }))] }));
 }
 //# sourceMappingURL=GradientEditor.js.map
