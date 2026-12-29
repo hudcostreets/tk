@@ -61,11 +61,12 @@ interface OptionProps extends LabelHTMLAttributes<HTMLLabelElement> {
 }
 
 /** An option's `<label>`, with its radio first. A `Tip` adds its props here, as to any child it wraps; its
- *  `aria-describedby` goes on the radio, which a screen reader announces, rather than on the label. */
+ *  `aria-describedby` goes on the radio, which a screen reader announces, rather than on the label. The styles find the
+ *  radio by its class, not as any `:checked` or `:disabled` inside the label. */
 const Option = forwardRef<HTMLLabelElement, OptionProps>(function Option({ input, children, 'aria-describedby': describedBy, ...label }, ref) {
   return (
     <label ref={ref} {...label}>
-      <input {...input} aria-describedby={describedBy} />
+      <input {...input} className="tk-tg-radio" aria-describedby={describedBy} />
       {children}
     </label>
   )
