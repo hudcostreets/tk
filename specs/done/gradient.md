@@ -139,4 +139,7 @@ As a Pixel 7 and at desktop width, in dark mode, viridis and greys each show two
 
 path is on dist `ecd52ae` (path `60c2546`, local). Its check, with viridis at 1280 px in dark mode and as a Pixel 7 in light mode: two runs (2012–2016 and 2021–2026), one ⚠ each, nothing overlapping. Its e2e test, which looks for the first and last `.tk-gr-mark[data-low-contrast]`, passes. Nothing pending from path.
 
-Still to come: jc-taxes.
+
+## jc-taxes (2026-12-29)
+
+Spec written at jc-taxes' `specs/tk-gradient.md`, and jc-taxes told to implement it. Its map colors every parcel through `interpolateColor` on each recolor, including each frame of a year tween. `colorAt` in `'rgb'` gives exactly the same colors, but about 4.5× slower (100k values: 63–69 ms, against 12–15). So tk `2684a68` added `lookup(g, along?, n = 4096)`, which samples once and takes the nearest: about 2 ms per 100k, within 1/255. The benchmark is `tmp/gradient-jct/bench.mjs`. jc-taxes' pin is dist `e6bb1b4`.
