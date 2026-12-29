@@ -128,6 +128,21 @@ describe('GradientEditor', () => {
     expect([right, stops().map(([v]) => v)]).toEqual([[2013, 2026], [2012, 2026]])
   })
 
+  it("keeps the keys a handle uses from the page's own shortcuts (jc-taxes pans its map by arrows)", async () => {
+    const user = userEvent.setup()
+    const reached: string[] = []
+    const listen = (e: globalThis.KeyboardEvent) => { reached.push(e.key) }
+    window.addEventListener('keydown', listen)
+    try {
+      render(<Harness start={{ stops: [[0, '#000000'], [0.3, '#ff0000'], [0.6, '#00ff00'], [1, '#ffffff']] }} />)
+      await user.click(screen.getAllByRole('slider')[1]!)
+      await user.keyboard('{ArrowRight}{ArrowUp}{ArrowLeft}{ArrowDown}{Shift>}{ArrowRight}{/Shift}{Home}{End}{Delete}{Backspace}x')
+      expect([stops().length, reached]).toEqual([2, ['Shift', 'x']])
+    } finally {
+      window.removeEventListener('keydown', listen)
+    }
+  })
+
   it('Delete removes the focused stop and focuses the next; never below 2 stops', async () => {
     const user = userEvent.setup()
     render(<Harness start={THREE} />)

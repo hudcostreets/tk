@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
   PRESETS, colorAt, contrast, crop, cssGradient, forTheme, lookup, minContrast, mix, parseHex, position, rampCodec, resolve,
-  reversed, same, sameRamp, sample, valueAt, type Gradient, type Presets,
+  reversed, same, sameRamp, sample, valueAt, type Gradient, type Presets, type Scale,
 } from '../src/core.js'
 
 const BW: Gradient = { stops: [[0, '#000000'], [1, '#ffffff']] }
@@ -43,6 +43,11 @@ describe('scales', () => {
       .toEqual([values, values, values])
   })
 
+  it("gives the domain's ends exactly at 0 and 1, and past them (log's `expm1(log1p(300))` is 299.9999999999999)", () => {
+    expect((['linear', 'sqrt', 'log'] as const).map(scale => [-1, 0, 1, 2].map(p => valueAt(p, { domain: [0, 300], scale }))))
+      .toEqual([[0, 0, 300, 300], [0, 0, 300, 300], [0, 0, 300, 300]])
+  })
+
   it('places the domain\'s middle at half on a linear scale, `√½` on sqrt, and `log1p(50) / log1p(100)` on log', () => {
     const domain = [0, 100] as const
     expect((['linear', 'sqrt', 'log'] as const).map(scale => +position(50, { domain, scale }).toFixed(4))).toEqual([0.5, 0.7071, 0.8519])
@@ -68,25 +73,42 @@ describe('sample and cssGradient', () => {
 })
 
 describe('lookup', () => {
-  it('gives the nearest of `n` samples; outside the domain, its ends; `NaN`, the low end', () => {
-    const at = lookup(BW, {}, 3)
-    expect([0, 0.2, 0.3, 0.9, 2, -1, NaN].map(at)).toEqual([
-      [0, 0, 0], [0, 0, 0], [99, 99, 99], [255, 255, 255], [255, 255, 255], [0, 0, 0], [0, 0, 0],
+  it('gives the end stops outside them, and the first for `NaN`', () => {
+    expect([0, 0.5, 1, 2, -1, NaN].map(lookup(BW, {}, 2))).toEqual([
+      [0, 0, 0], [99, 99, 99], [255, 255, 255], [255, 255, 255], [0, 0, 0], [0, 0, 0],
     ])
   })
 
-  it("is within 1/255 of `colorAt`, on jc-taxes' log ramp for total dollars per block", () => {
-    const g: Gradient = { stops: [[0, '#606060'], [250e3, '#ff0000'], [1e6, '#ffd91a'], [6e6, '#00ff00']], space: 'rgb' }
-    const along = { domain: [0, 20e6], scale: 'log' } as const
-    const at = lookup(g, along)
-    const N = 10_000
-    let worst = 0
-    for (let i = 0; i < N; i++) {
-      const v = (i / (N - 1)) ** 3 * 21e6
+  /** The largest channel difference between `lookup` and `colorAt`, over 20k values from below the domain to past it */
+  function worst(g: Gradient, along: { domain: readonly [number, number], scale: Scale }, n?: number) {
+    const at = lookup(g, along, n)
+    const [lo, hi] = along.domain
+    let d = 0
+    for (let i = 0; i < 20_000; i++) {
+      const v = lo + (i / 19_999) ** 3 * (hi - lo) * 1.05 - (hi - lo) * 0.01
       const [a, b] = [at(v), parseHex(colorAt(g, v, along))]
-      worst = Math.max(worst, ...a.map((c, k) => Math.abs(c - b[k]!)))
+      d = Math.max(d, ...a.map((c, k) => Math.abs(c - b[k]!)))
     }
-    expect([worst, at(250e3), at(6e6)]).toEqual([1, [255, 0, 0], [0, 255, 0]])
+    return d
+  }
+  const SCALES3 = ['linear', 'sqrt', 'log'] as const
+
+  it("in sRGB, matches `colorAt` exactly, on any scale (jc-taxes' light ramp for lot totals, stops 2% of a linear bar apart)", () => {
+    const g: Gradient = { stops: [[0, '#ffffff'], [10e3, '#ff4747'], [50e3, '#e6be00'], [800e3, '#00d600']], space: 'rgb' }
+    // Stops past the domain's end: between 20 and 25, `colorAt` gives the stop at 25's color, not the last's
+    const past: Gradient = { stops: [[0, '#000000'], [12, '#ff0000'], [25, '#00ff00'], [30, '#0000ff']], space: 'rgb' }
+    expect([SCALES3.map(scale => worst(g, { domain: [0, 2e6], scale })), SCALES3.map(scale => worst(past, { domain: [0, 20], scale }))])
+      .toEqual([[0, 0, 0], [0, 0, 0]])
+  })
+
+  it('in OKLab and OKLCH, is within 1/255 of `colorAt`, on any scale', () => {
+    const g: Gradient = { stops: [[0, '#ffffff'], [10e3, '#ff4747'], [50e3, '#e6be00'], [800e3, '#00d600']] }
+    const viridis = resolve('viridis', PRESETS, { domain: [0, 2e6], scale: 'log' })
+    expect([
+      SCALES3.map(scale => worst(g, { domain: [0, 2e6], scale })),
+      SCALES3.map(scale => worst({ ...g, space: 'oklch' }, { domain: [0, 2e6], scale })),
+      SCALES3.map(scale => worst(viridis, { domain: [0, 2e6], scale })),
+    ]).toEqual([[1, 1, 1], [1, 1, 1], [0, 0, 0]])
   })
 })
 
