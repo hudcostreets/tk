@@ -137,4 +137,6 @@ Then path was on dist `23a6e53` (path `97bc4a8`, local), and both fixes worked, 
 
 As a Pixel 7 and at desktop width, in dark mode, viridis and greys each show two ⚠s, with no label or ⚠ overlapping another.
 
+path is on dist `ecd52ae` (path `60c2546`, local). Its check, with viridis at 1280 px in dark mode and as a Pixel 7 in light mode: two runs (2012–2016 and 2021–2026), one ⚠ each, nothing overlapping. Its e2e test, which looks for the first and last `.tk-gr-mark[data-low-contrast]`, passes. Nothing pending from path.
+
 Still to come: jc-taxes.
