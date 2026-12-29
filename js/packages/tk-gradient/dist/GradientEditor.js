@@ -132,6 +132,7 @@ export function GradientEditor({ value, onChange, presets: sitePresets, dark = t
     function onHandleUp() {
         dragging.current = null;
     }
+    /** A slider's keys are its own: they don't reach the page's shortcuts (jc-taxes pans its map by arrows) */
     function onHandleKey(i, e) {
         const [v, c] = stops[i];
         const by = e.shiftKey ? 0.1 : 0.01;
@@ -141,6 +142,7 @@ export function GradientEditor({ value, onChange, presets: sitePresets, dark = t
         }[e.key];
         if (to !== undefined) {
             e.preventDefault();
+            e.stopPropagation();
             // At least a step, where a share of the bar is less (15 years at whole years: 1% is 0.15)
             let next = snap(valueAt(to, along));
             if (next === v && to !== p)
@@ -149,6 +151,7 @@ export function GradientEditor({ value, onChange, presets: sitePresets, dark = t
         }
         else if (e.key === 'Delete' || e.key === 'Backspace') {
             e.preventDefault();
+            e.stopPropagation();
             remove(i);
         }
     }

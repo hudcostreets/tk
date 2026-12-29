@@ -3,26 +3,33 @@
  * React, so a Worker can draw a card in the same colors as the page.
  */
 export { PRESETS } from './presets.js';
-const { atan2, cbrt, cos, expm1, hypot, log1p, max, min, PI, round, sin, sqrt } = Math;
+const { atan2, cbrt, cos, expm1, floor, hypot, log1p, max, min, PI, round, sin, sqrt } = Math;
 export const SPACES = ['oklab', 'oklch', 'rgb'];
 export const SCALES = ['linear', 'sqrt', 'log'];
 const UNIT = [0, 1];
 /** Where `v` sits along the bar, from 0 to 1. */
-export function position(v, { domain: [lo, hi] = UNIT, scale = 'linear' } = {}) {
+export function position(v, along = {}) {
+    return positioner(along)(v);
+}
+/** `position` along one bar, with its constants worked out once */
+function positioner({ domain: [lo, hi] = UNIT, scale = 'linear' } = {}) {
     const range = hi - lo;
     if (!(range > 0))
-        return 0;
-    const x = min(max(v - lo, 0), range);
-    switch (scale) {
-        case 'sqrt': return sqrt(x / range);
-        case 'log': return log1p(x) / log1p(range);
-        default: return x / range;
-    }
+        return () => 0;
+    const logRange = log1p(range);
+    const at = scale === 'sqrt' ? (x) => sqrt(x / range)
+        : scale === 'log' ? (x) => log1p(x) / logRange
+            : (x) => x / range;
+    return v => at(min(max(v - lo, 0), range));
 }
-/** The value at `p` along the bar (0 to 1): `position`'s inverse. */
+/** The value at `p` along the bar (0 to 1): `position`'s inverse. The ends are the domain's own, without float noise. */
 export function valueAt(p, { domain: [lo, hi] = UNIT, scale = 'linear' } = {}) {
     const range = hi - lo;
     const q = min(max(p, 0), 1);
+    if (q === 0)
+        return lo;
+    if (q === 1)
+        return hi;
     switch (scale) {
         case 'sqrt': return lo + q * q * range;
         case 'log': return lo + expm1(q * log1p(range));
@@ -74,12 +81,15 @@ const GRAY = 1e-4;
 const lerp = (a, b, t) => a + (b - a) * t;
 /** The color `t` of the way from `a` to `b`, mixed in `space`. */
 export function mix(a, b, t, space = 'oklab') {
-    const [x, y] = [parseHex(a), parseHex(b)];
+    return toHex(mixRGB(parseHex(a), parseHex(b), t, space));
+}
+/** `mix`, on 0–255 channels, unrounded */
+function mixRGB(x, y, t, space) {
     if (space === 'rgb')
-        return toHex(x.map((c, i) => lerp(c, y[i], t)));
+        return x.map((c, i) => lerp(c, y[i], t));
     const [p, q] = [oklab(x), oklab(y)];
     if (space === 'oklab')
-        return toHex(fromOklab(p.map((c, i) => lerp(c, q[i], t))));
+        return fromOklab(p.map((c, i) => lerp(c, q[i], t)));
     const [c1, c2] = [hypot(p[1], p[2]), hypot(q[1], q[2])];
     let [h1, h2] = [atan2(p[2], p[1]), atan2(q[2], q[1])];
     if (c1 < GRAY)
@@ -93,7 +103,7 @@ export function mix(a, b, t, space = 'oklab') {
     if (dh < -PI)
         dh += 2 * PI;
     const [L, C, h] = [lerp(p[0], q[0], t), lerp(c1, c2, t), h1 + dh * t];
-    return toHex(fromOklab([L, C * cos(h), C * sin(h)]));
+    return fromOklab([L, C * cos(h), C * sin(h)]);
 }
 // Gradients
 /** The stops in order of value. */
@@ -114,8 +124,9 @@ export function colorAt(g, v, along = {}) {
         return normalHex(last[1]);
     const i = stops.findIndex(([value]) => value >= v);
     const [[v0, c0], [v1, c1]] = [stops[i - 1], stops[i]];
-    const [p0, p1] = [position(v0, along), position(v1, along)];
-    const t = p1 > p0 ? (position(v, along) - p0) / (p1 - p0) : 1;
+    const at = positioner(along);
+    const [p0, p1] = [at(v0), at(v1)];
+    const t = p1 > p0 ? (at(v) - p0) / (p1 - p0) : 1;
     return mix(c0, c1, t, g.space);
 }
 /** `n` colors, evenly spaced along the bar, from end to end (one: the middle's). */
@@ -126,16 +137,43 @@ export function sample(g, n, along = {}) {
         return [colorAt(g, valueAt(0.5, along), along)];
     return Array.from({ length: n }, (_, i) => colorAt(g, valueAt(i / (n - 1), along), along));
 }
-/** A fast `v → [r, g, b]`, for coloring many things on every frame (a map's parcels): `n` colors sampled along the bar
- *  once, then each value takes the nearest. At the default 4096 it's within 1/255 of `colorAt` per channel, and over 30
- *  times faster. Values outside the domain take its ends' colors, and `NaN` the low end's. The arrays are shared: copy
- *  one before changing it. */
-export function lookup(g, along = {}, n = 4096) {
-    const colors = sample(g, max(n, 2), along).map(parseHex);
-    const last = colors.length - 1;
+/** A fast `v → [r, g, b]`, for coloring many things on every frame (a map's parcels). It finds `v`'s two stops as
+ *  `colorAt` does, then mixes them: in sRGB exactly as `colorAt` does, and in OKLab or OKLCH between the nearest two of
+ *  `n` + 1 colors sampled once per segment. So it matches `colorAt` in sRGB, and comes within 1/255 per channel in the
+ *  others, on any scale, however close the stops; about 20 times faster than `colorAt`, which returns hex. Each call
+ *  returns a new array. */
+export function lookup(g, along = {}, n = 256) {
+    const stops = sorted(g);
+    const last = stops.length - 1;
+    if (last < 0)
+        throw new Error('A gradient needs a stop');
+    const space = g.space ?? 'oklab';
+    const at = positioner(along);
+    const vs = stops.map(([v]) => v);
+    const ps = vs.map(at);
+    const cs = stops.map(([, c]) => parseHex(c));
+    // Each segment's colors at `n` + 1 evenly spaced points: how far a mix bends doesn't depend on the segment's length.
+    // None in sRGB, where it's straight.
+    const m = max(1, round(n));
+    const tables = space === 'rgb' ? undefined : cs.slice(1).map((c1, k) => Array.from({ length: m + 1 }, (_, j) => mixRGB(cs[k], c1, j / m, space)));
     return v => {
-        const p = position(v, along);
-        return colors[p > 0 ? round(p * last) : 0];
+        if (!(v > vs[0]))
+            return [...cs[0]];
+        if (v >= vs[last])
+            return [...cs[last]];
+        let k = 0;
+        while (vs[k + 1] < v)
+            k++;
+        const p0 = ps[k], p1 = ps[k + 1];
+        let t = p1 > p0 ? (at(v) - p0) / (p1 - p0) : 1;
+        let a = cs[k], b = cs[k + 1];
+        if (tables) {
+            const table = tables[k], x = t * m, j = min(floor(x), m - 1);
+            a = table[j];
+            b = table[j + 1];
+            t = x - j;
+        }
+        return [round(a[0] + (b[0] - a[0]) * t), round(a[1] + (b[1] - a[1]) * t), round(a[2] + (b[2] - a[2]) * t)];
     };
 }
 /** Samples between stops in `cssGradient`: enough that a CSS gradient, which mixes in sRGB, matches `colorAt`. */

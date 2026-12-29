@@ -27,8 +27,8 @@ export interface Along {
     scale?: Scale | undefined;
 }
 /** Where `v` sits along the bar, from 0 to 1. */
-export declare function position(v: number, { domain: [lo, hi], scale }?: Along): number;
-/** The value at `p` along the bar (0 to 1): `position`'s inverse. */
+export declare function position(v: number, along?: Along): number;
+/** The value at `p` along the bar (0 to 1): `position`'s inverse. The ends are the domain's own, without float noise. */
 export declare function valueAt(p: number, { domain: [lo, hi], scale }?: Along): number;
 export type RGB = [number, number, number];
 /** `#rgb` or `#rrggbb` (the `#` optional, any case) as 0–255 channels. */
@@ -47,11 +47,12 @@ export declare function sorted(g: Gradient): Stop[];
 export declare function colorAt(g: Gradient, v: number, along?: Along): string;
 /** `n` colors, evenly spaced along the bar, from end to end (one: the middle's). */
 export declare function sample(g: Gradient, n: number, along?: Along): string[];
-/** A fast `v → [r, g, b]`, for coloring many things on every frame (a map's parcels): `n` colors sampled along the bar
- *  once, then each value takes the nearest. At the default 4096 it's within 1/255 of `colorAt` per channel, and over 30
- *  times faster. Values outside the domain take its ends' colors, and `NaN` the low end's. The arrays are shared: copy
- *  one before changing it. */
-export declare function lookup(g: Gradient, along?: Along, n?: number): (v: number) => Readonly<RGB>;
+/** A fast `v → [r, g, b]`, for coloring many things on every frame (a map's parcels). It finds `v`'s two stops as
+ *  `colorAt` does, then mixes them: in sRGB exactly as `colorAt` does, and in OKLab or OKLCH between the nearest two of
+ *  `n` + 1 colors sampled once per segment. So it matches `colorAt` in sRGB, and comes within 1/255 per channel in the
+ *  others, on any scale, however close the stops; about 20 times faster than `colorAt`, which returns hex. Each call
+ *  returns a new array. */
+export declare function lookup(g: Gradient, along?: Along, n?: number): (v: number) => RGB;
 /** A CSS `linear-gradient(…)` of the gradient along the bar, matching `colorAt`. In sRGB, the stops are enough: CSS mixes
  *  there too, linearly in position, as `colorAt` does. In the other spaces, it samples between them. */
 export declare function cssGradient(g: Gradient, along?: Along, direction?: string): string;
