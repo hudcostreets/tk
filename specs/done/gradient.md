@@ -148,3 +148,12 @@ jc-taxes, adopting on its branch `tk-gradient`, found three things at `e6bb1b4`,
 - **A handle's keys reached the page's shortcuts.** The handle prevented their default but didn't stop them, and jc-taxes' use-kbd pans the map by arrows from a `keydown` listener on `window`. Now the keys a handle uses (arrows, Home, End, Delete, Backspace) stop there, as a slider's should; others still reach the page. Checked in Chrome on the demo too.
 - **`lookup` was within 1/255 only at each mode's default scale.** With uniform samples along the bar, stops close together on a linear bar spanned few samples: 5/255 for jc-taxes' lot totals on linear, 6/255 in OKLab. Now it finds a value's stops as `colorAt` does (so it agrees when stops lie past the domain, too), then mixes exactly in sRGB (no difference from `colorAt` at all), and in OKLab or OKLCH between samples taken per segment, 256 each, since how far a mix bends doesn't depend on the segment's length. Within 1/255 everywhere; 100k values in about 3.5 ms.
 - **`valueAt(1)` on log was 299.9999999999999** for a domain ending at 300 (`expm1(log1p(300))`), which showed in a handle's `aria-valuenow`. Now `valueAt` returns the domain's own ends at 0 and 1.
+
+jc-taxes adopted it at dist `c86a3f7` (its local branch `tk-gradient`, on `issue-3`: `acdd63f` the adoption, `ceaf214` its spec moved to `specs/done/`; not pushed). Its checks:
+- It deleted `gradient.ts` and `GradientEditor.tsx`. `www/src/ramps.ts` holds its defaults and `cParam`, which wraps `rampCodec` (`space: 'rgb'`) in its `l` prefix. The map colors through `lookup`.
+- An e2e test with a `window` `keydown` listener fails at `e6bb1b4` and passes at `c86a3f7`. Its wrapper is gone.
+- `lookup` differs from its old `interpolateColor` by 0/255 on every ramp, in both themes and all three scales.
+- Year tween in lot view: median frame interval 31.5–31.7 ms, against 32.2–33.3 before.
+- 47 e2e tests pass, including Pixel 7 touch.
+
+Both planned adopters are on it.
