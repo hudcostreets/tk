@@ -1,0 +1,104 @@
+/* `tk-gradient`'s editor. Set the variables on the editor, an ancestor, or `:root`. Defaults follow the text color. */
+
+.tk-gr {
+  display: flex;
+  flex-direction: column;
+  gap: var(--tk-gr-gap, 0.5em);
+  font-size: var(--tk-gr-font-size, 0.85em);
+  /* Room for the handles, which stand past the bar's ends */
+  padding-inline: calc(var(--tk-gr-handle-width, 0.75em) / 2);
+}
+.tk-gr-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--tk-gr-gap, 0.5em);
+}
+.tk-gr-controls label {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3em;
+}
+.tk-gr-bar {
+  position: relative;
+  height: var(--tk-gr-bar-height, 1.5em);
+  border: 1px solid var(--tk-gr-border, color-mix(in srgb, currentColor 25%, transparent));
+  border-radius: var(--tk-gr-radius, 4px);
+  cursor: crosshair;
+  user-select: none;
+  /* A vertical swipe still scrolls the page; a tap adds a stop */
+  touch-action: pan-y;
+}
+.tk-gr-handle {
+  position: absolute;
+  top: -0.3em;
+  bottom: -0.3em;
+  width: var(--tk-gr-handle-width, 0.75em);
+  box-sizing: border-box;
+  transform: translateX(-50%);
+  border: 2px solid var(--tk-gr-handle-border, white);
+  border-radius: 3px;
+  box-shadow: 0 1px 3px rgb(0 0 0 / 0.5);
+  cursor: grab;
+  /* Dragging a handle by touch moves it, rather than scrolling */
+  touch-action: none;
+}
+.tk-gr-handle:active {
+  cursor: grabbing;
+}
+.tk-gr-handle[data-selected] {
+  outline: 2px solid var(--tk-gr-selected, Highlight);
+  outline-offset: 1px;
+}
+.tk-gr-handle:focus-visible {
+  outline: 2px solid var(--tk-gr-selected, Highlight);
+  outline-offset: 3px;
+}
+.tk-gr-marks {
+  position: relative;
+  height: 1.4em;
+}
+/* A tick, and its label under it */
+.tk-gr-mark {
+  position: absolute;
+  top: 0;
+  transform: translateX(-50%);
+  padding-top: 0.35em;
+  white-space: nowrap;
+  font-size: 0.9em;
+  color: var(--tk-gr-mark-fg, color-mix(in srgb, currentColor 75%, transparent));
+}
+.tk-gr-mark::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 50%;
+  height: 0.3em;
+  border-left: 1px solid currentColor;
+}
+.tk-gr-warn {
+  color: var(--tk-gr-warn, #e0a000);
+  cursor: help;
+}
+.tk-gr-ends {
+  display: flex;
+  justify-content: space-between;
+  color: var(--tk-gr-mark-fg, color-mix(in srgb, currentColor 75%, transparent));
+}
+.tk-gr-stop {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--tk-gr-gap, 0.5em);
+}
+.tk-gr-stop input[type="color"] {
+  width: 2.2em;
+  height: 1.6em;
+  padding: 0;
+  border: none;
+  background: none;
+  cursor: pointer;
+}
+.tk-gr-stop input[type="number"] {
+  width: 6em;
+}
