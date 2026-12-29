@@ -2,7 +2,10 @@
 from base64 import b64encode
 from io import BytesIO
 from json import dumps, loads
+from os import environ, pathsep
 from pathlib import Path
+from signal import SIGTERM
+from subprocess import PIPE, Popen
 import sys
 from types import SimpleNamespace
 
@@ -78,16 +81,18 @@ def test_renders_reports_progress_and_uploads(runner):
 def test_a_cancel_before_starting_renders_nothing(runner):
     writes, states, _ = runner
     states.append('cancelled')
-    run.main()
-    assert writes == []
+    with pytest.raises(run.Stopped) as e:
+        run.main()
+    assert [str(e.value), writes] == ['cancelled', []]
 
 
 def test_a_cancel_while_rendering_stops_it(runner):
     writes, states, _ = runner
     # Read at the start, then at frames 1 and 2
     states.extend(['queued', 'queued', 'cancelled'])
-    run.main()
-    assert writes == [('jobs/x/progress.json', {'frame': 1})]
+    with pytest.raises(run.Stopped) as e:
+        run.main()
+    assert [str(e.value), writes] == ['cancelled', [('jobs/x/progress.json', {'frame': 1})]]
 
 
 def test_a_failed_render_uploads_nothing(runner):
@@ -96,3 +101,76 @@ def test_a_failed_render_uploads_nothing(runner):
     with pytest.raises(RuntimeError) as e:
         run.main()
     assert [str(e.value), writes] == ['tk-movie-render exited with 3', [('jobs/x/progress.json', {'frame': 1})]]
+
+
+# For `run.py` run as the image runs it: a `tk-movie-render` that prints a frame, then waits for SIGTERM and notes it in
+# `TERMINATED`, and a `boto3` whose job is in state `JOB_STATE`
+SLOW = f'''#!{sys.executable}
+import os, signal, sys, time
+def stop(*_):
+    open(os.environ['TERMINATED'], 'w').write('terminated')
+    sys.exit(0)
+signal.signal(signal.SIGTERM, stop)
+print('frame 1/100', file=sys.stderr, flush=True)
+time.sleep(20)
+'''
+BOTO3 = '''
+from io import BytesIO
+from json import dumps
+from os import environ
+from types import SimpleNamespace
+def client(name):
+    job = lambda **_: {'Body': BytesIO(dumps({'state': environ['JOB_STATE']}).encode())}
+    return SimpleNamespace(get_object=job, put_object=lambda **_: None)
+'''
+
+
+@pytest.fixture
+def entry(tmp_path):
+    """`python3 run.py`, as the image's ENTRYPOINT runs it, with fake renderer and S3; returns its process"""
+    bin, site = tmp_path / 'bin', tmp_path / 'site'
+    bin.mkdir()
+    site.mkdir()
+    render = bin / 'tk-movie-render'
+    render.write_text(SLOW)
+    render.chmod(0o755)
+    (site / 'boto3.py').write_text(BOTO3)
+    terminated = tmp_path / 'terminated'
+
+    def start(state: str) -> Popen:
+        env = {
+            **environ,
+            'PATH': f"{bin}{pathsep}{environ['PATH']}",
+            'PYTHONPATH': str(site),
+            'MOVIE_JOB': b64encode(dumps(JOB).encode()).decode(),
+            'MOVIE_URL': 'https://site.test/movie',
+            'MOVIE_BUCKET': 'b',
+            'MOVIE_PREFIX': 'jobs/x/',
+            'JOB_STATE': state,
+            'TERMINATED': str(terminated),
+        }
+        return Popen([sys.executable, 'run.py'], cwd=Path(run.__file__).parent, stdout=PIPE, stderr=PIPE, text=True, env=env)
+
+    return start, terminated
+
+
+def test_sigterm_stops_the_renderer_and_fails_the_job(entry):
+    """Batch stops a job (a cancel, or its timeout) with SIGTERM, then SIGKILL 30 s later. In the container `run.py` is
+    PID 1, which gets only the signals it handles, so it must handle SIGTERM: stop the renderer, and exit nonzero"""
+    start, terminated = entry
+    with start('queued') as process:
+        assert process.stdout
+        first = process.stdout.readline()
+        process.send_signal(SIGTERM)
+        out, err = process.communicate(timeout=10)
+    assert [first, out, err, process.returncode, terminated.read_text() if terminated.exists() else None] == [
+        'frame 1/100\n', '', 'stopped: SIGTERM\n', 143, 'terminated',
+    ]
+
+
+def test_a_cancelled_job_fails(entry):
+    """A job that stops for a cancel fails, so Batch records it as failed (with the gateway's reason) rather than succeeded"""
+    start, terminated = entry
+    with start('cancelled') as process:
+        out, err = process.communicate(timeout=10)
+    assert [out, err, process.returncode, terminated.exists()] == ['', 'stopped: cancelled\n', 143, False]
