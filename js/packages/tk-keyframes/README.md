@@ -5,7 +5,6 @@ Values that move between keyframes, and React controls to edit them. A track is 
 ```tsx
 import { EasePicker, Timeline, lerp, setKey, valueAt, type Key } from 'tk-keyframes'
 import 'tk-keyframes/style.css'
-import 'tk-toggle/style.css'
 
 const video = useRef<HTMLVideoElement>(null)
 const [keys, setKeys] = useState<Key<number>[]>([{ t: 1, value: 0, ease: 'smooth' }, { t: 4, value: 1, ease: 'linear' }])
@@ -64,7 +63,7 @@ One button per ease (a `tk-toggle` `Toggle`: radios named Linear, Smooth, In, Ou
 
 ## Styling
 
-Set these on the timeline, an ancestor, or `:root`. Import `tk-toggle/style.css` too, for the ease buttons.
+Set these on the timeline, an ancestor, or `:root`. `tk-keyframes/style.css` `@import`s `tk-toggle/style.css`, for the ease buttons, so a site needn't depend on tk-toggle itself; a bundler that resolves CSS `@import`s from packages (Vite does) is needed.
 
 | Variable | Default |
 |---|---|

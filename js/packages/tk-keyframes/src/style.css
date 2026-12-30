@@ -1,5 +1,9 @@
 /* `tk-keyframes`' timeline and ease picker. Set the variables on them, an ancestor, or `:root`. */
 
+/* The ease buttons are tk-toggle's: its styles come from here, so a site needn't depend on tk-toggle itself (pnpm
+   wouldn't resolve it otherwise). Vite resolves this from tk-keyframes' own dependencies. */
+@import "tk-toggle/style.css";
+
 .tk-kf {
   user-select: none;
 }
