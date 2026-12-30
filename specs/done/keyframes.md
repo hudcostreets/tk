@@ -136,7 +136,7 @@ What gify's adoption should know (its names → tk's):
 - `EasePicker`: `videoRef` → `clock`, and `setKeys(f)` → `onChange(keys)`, called with the whole track.
 - `usePlayhead(clock, enabled)` and `formatTime` (gify's `fmtTime`) are exported.
 - Accessible names are kept: "Keyframe at 0:01.90", "Trim start" and "Trim end" (now sliders, focusable), and the ease radios Linear, Smooth, In, Out and Hold. Classes are tk's: `.key-mark` → `.tk-kf-mark`, `.key-seg` → `.tk-kf-seg`, `.seg-span` → `.tk-kf-span`.
-- The ease buttons are tk-toggle's `Toggle`, so tk-keyframes depends on tk-toggle: import `tk-toggle/style.css` too. It's the first package in tk to depend on another. `stage-dist.sh` rewrites the dependency to `#dist&path:/js/packages/tk-toggle`.
+- The ease buttons are tk-toggle's `Toggle`, so tk-keyframes depends on tk-toggle. It's the first package in tk to depend on another. `stage-dist.sh` rewrites the dependency to `#dist&path:/js/packages/tk-toggle`. pnpm resolves that to the dist head at install time and locks it: a scratch consumer pinned at dist `dd1c215` got tk-toggle at `dd1c215` too. A site imports only `tk-keyframes/style.css`, which `@import`s tk-toggle's. Under pnpm, a site can't import `tk-toggle/style.css` without depending on tk-toggle itself.
 
 Added beyond the spec:
 - A press on a trim handle focuses it, so its arrow keys work next. A press on the track keeps `preventDefault`, so focus stays where it was.

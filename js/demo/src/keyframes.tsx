@@ -3,7 +3,6 @@ import {
   EasePicker, Timeline, keyAt, lerp, removeKey, setKey, usePlayhead, valueAt, type Clock, type Key,
 } from 'tk-keyframes'
 import 'tk-keyframes/style.css'
-import 'tk-toggle/style.css'
 import { Tooltip } from 'tk-tooltip'
 
 const DURATION = 10
