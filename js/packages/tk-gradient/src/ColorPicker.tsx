@@ -165,8 +165,9 @@ export function ColorPicker({
   ]
 
   const [typing, setTyping] = useState<string | null>(null)
+  // Its tips are all on buttons: on a mouse's hover only, so a tap on a phone doesn't leave one open
   const tip = (content: ReactNode, child: ReactElement<Record<string, unknown>>, key?: string) =>
-    Tip ? <Tip key={key} content={content}>{child}</Tip> : child
+    Tip ? <Tip key={key} content={content} mouseOnly>{child}</Tip> : child
   const offered = [...new Set(swatches.map(normalHex))]
   const Dropper = eyeDropper()
 
@@ -324,7 +325,9 @@ function Slider({ channel: ch, value, track, past, color, onValue, onStart, onEn
     } else if (e.key === 'Home') v = 0
     else if (e.key === 'End') v = ch.end
     else return
+    // A slider's keys are its own: they don't reach the page's shortcuts (jc-taxes pans its map by arrows)
     e.preventDefault()
+    e.stopPropagation()
     if (held.current === null) {
       held.current = e.key
       onStart()

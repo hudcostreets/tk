@@ -113,7 +113,8 @@ export function ColorPicker({ value, onChange, onGesture, swatches = [], Tip, la
         css(sample(SAMPLES[2], t => [L, C, t * 360])),
     ];
     const [typing, setTyping] = useState(null);
-    const tip = (content, child, key) => Tip ? _jsx(Tip, { content: content, children: child }, key) : child;
+    // Its tips are all on buttons: on a mouse's hover only, so a tap on a phone doesn't leave one open
+    const tip = (content, child, key) => Tip ? _jsx(Tip, { content: content, mouseOnly: true, children: child }, key) : child;
     const offered = [...new Set(swatches.map(normalHex))];
     const Dropper = eyeDropper();
     return (_jsxs("div", { id: id, className: ['tk-gr-picker', className].filter(Boolean).join(' '), role: "group", "aria-label": label, onKeyDown: e => {
@@ -202,7 +203,9 @@ function Slider({ channel: ch, value, track, past, color, onValue, onStart, onEn
             v = ch.end;
         else
             return;
+        // A slider's keys are its own: they don't reach the page's shortcuts (jc-taxes pans its map by arrows)
         e.preventDefault();
+        e.stopPropagation();
         if (held.current === null) {
             held.current = e.key;
             onStart();

@@ -78,7 +78,7 @@ It also reads jc-taxes' older `value:hex,value:hex…`. Stops without a space re
 | `step` | Values snap to multiples of it from the domain's low end. By default a thousandth of the domain, rounded down to a power of 10. |
 | `floor` | `{ name, color, ratio }[]`: colors the ramp should stand out from, e.g. the background at 3:1 and a mean line at 2.5:1. Marks under one have their ticks in the warning color. Neighbors under the same floor share one ⚠, over a bracket from the first to the last, in a row under the labels; its tip says how bad it gets ("2011–2018 are under 3:1 against the background (#111111): 1.04:1 at worst, 2014 (#161616)", for `greys`). A lone one names its color ("2024 (#6068b5) is 2.47:1 against the mean line (#333333), under 2.5:1"). Without marks, the stops are checked. |
 | `swatches` | Colors the color picker offers, after the ramp's other stops'. |
-| `Tip` | A tooltip component, e.g. `tk-tooltip`'s `Tooltip`. Without it, `title`s. |
+| `Tip` | A tooltip component, e.g. `tk-tooltip`'s `Tooltip`. Without it, `title`s. The buttons' tips get `mouseOnly`, so a tap on a phone doesn't leave one open over the editor; a handle's value tip and a ⚠'s open on touch too. A site's own `Tip` may ignore `mouseOnly`. |
 | `label` | The bar's name for screen readers: "Color ramp". |
 | `onGesture` | Called with `'start'` and `'end'` around a gesture, so a site can make its `onChange` calls one undo step: a drag (pointer down to up); a key held on a handle (first press to its release, or blur); typing a value (focus to blur or Enter); and in the color picker, a slider's drag or held key, or typing in its hex field (focus to blur or Enter). Every other edit is a gesture of one `onChange`, so every change comes between a `'start'` and an `'end'`, and a history that commits a step a moment after its end (undo-redo-versions waits 50 ms) can't fold the next edit into it. The two always pair, even through an unmount, and a gesture that changes nothing (a click on a handle) still sends both. |
 | `undo` | `{ undo, redo, canUndo, canRedo }`, as undo-redo-versions' `useUndoable` returns it: shows ↶ and ↷, each disabled when it can't act, and handles ⌘Z and ⇧⌘Z (Ctrl+Z, Ctrl+Shift+Z, Ctrl+Y) while focus is in the editor, so the page's own don't fire too. The value field keeps its own text undo. |
@@ -102,7 +102,7 @@ Three sliders, for OKLCH's lightness, chroma and hue, so equal steps look equal;
 
 - **Opening it changes nothing.** A stop's hex goes to OKLCH and back only when a slider moves.
 - **It keeps the chroma you set.** Where a lightness or hue has less in sRGB, the color goes to the gamut's edge, at the same lightness and hue, and moving back brings the original color back. The chroma track runs to 0.33 at any lightness and hue, hatched past the edge. At chroma 0, hue keeps its place, so more chroma brings that hue back.
-- **Keys**: lightness by 1% (10% with Shift), chroma by 0.005 (0.05), hue by 1° (15°), wrapping around; Home and End go to the ends.
+- **Keys**: lightness by 1% (10% with Shift), chroma by 0.005 (0.05), hue by 1° (15°), wrapping around; Home and End go to the ends. As with the handles, the keys a slider uses don't reach the page's shortcuts.
 - **Touch**: a sideways drag on a slider moves it, a tap sets it there, and a vertical swipe still scrolls the page. A drag sends at most one color a frame, and the thumb follows the finger even when the site redraws slowly.
 - It **stays open** as another stop is selected, and edits that one. It closes when its button is pressed again, on Escape (focus goes back to the button), when its stop is removed, or when a preset clears the selection. An undo while it's open moves its sliders to the stop's new color.
 
@@ -121,7 +121,7 @@ import { ColorPicker } from 'tk-gradient/picker'
 | `value`, `onChange` | The color, as hex; `onChange` gets `#rrggbb`. |
 | `onGesture` | `'start'` and `'end'` around each change: a slider's drag (pointer down to up), a key held on one (first press to its release), typing in the hex field (focus to blur or Enter), and a swatch or the eyedropper's pick (one change). |
 | `swatches` | Colors to offer as buttons, in order, duplicates dropped. |
-| `Tip` | A tooltip component for the swatches and the eyedropper. Without it, `title`s. |
+| `Tip` | A tooltip component for the swatches and the eyedropper, given `mouseOnly`. Without it, `title`s. |
 | `label` | The picker's name for screen readers: "Color" ("Stop color" in the editor). |
 | `onClose` | Called on Escape. |
 | `id`, `className` | On its root. |

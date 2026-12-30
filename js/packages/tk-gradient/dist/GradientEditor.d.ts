@@ -4,6 +4,10 @@ import { type Domain, type Presets, type Ramp, type Scale } from './core.js';
 export interface TipProps {
     content: ReactNode;
     children: ReactNode;
+    /** Open on a mouse's hover only. The editor sets it on its buttons' tips: a tap on a phone fires a hover that no
+     *  `mouseleave` ends, which would hold the tip open over the editor. (Not `| undefined`: `tk-tooltip`'s `Tooltip`
+     *  must stay assignable under `exactOptionalPropertyTypes`.) */
+    mouseOnly?: boolean;
 }
 /** A value to tick under the bar, e.g. a year, with an optional label. */
 export interface Mark {

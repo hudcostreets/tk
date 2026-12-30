@@ -20,6 +20,10 @@ const prefetch = () => { void loadPicker() }
 export interface TipProps {
   content: ReactNode
   children: ReactNode
+  /** Open on a mouse's hover only. The editor sets it on its buttons' tips: a tap on a phone fires a hover that no
+   *  `mouseleave` ends, which would hold the tip open over the editor. (Not `| undefined`: `tk-tooltip`'s `Tooltip`
+   *  must stay assignable under `exactOptionalPropertyTypes`.) */
+  mouseOnly?: boolean
 }
 
 /** A value to tick under the bar, e.g. a year, with an optional label. */
@@ -334,6 +338,9 @@ export function GradientEditor({
   /** `child` with a tip, if the site gave a `Tip` (the child has a `title` otherwise). `key`: in a list */
   const tip = (content: ReactNode, child: ReactElement<Record<string, unknown>>, key?: number) =>
     Tip ? <Tip key={key} content={content}>{child}</Tip> : child
+  /** A button's tip: on a mouse's hover only, so a tap doesn't leave it open */
+  const buttonTip = (content: ReactNode, child: ReactElement<Record<string, unknown>>) =>
+    Tip ? <Tip content={content} mouseOnly>{child}</Tip> : child
 
   function onBarClick(e: MouseEvent<HTMLDivElement>) {
     if (e.target !== e.currentTarget) return
@@ -452,7 +459,7 @@ export function GradientEditor({
             </select>
           </label>
         )}
-        {reverse && tip('Reverse the ramp', (
+        {reverse && buttonTip('Reverse the ramp', (
           <button
             type="button"
             className="tk-gr-control"
@@ -490,14 +497,14 @@ export function GradientEditor({
             </select>
           </label>
         )}
-        {tip('Add a stop', <button type="button" className="tk-gr-control" aria-label="Add a stop" {...Tip ? {} : { title: 'Add a stop' }} onClick={add}>+</button>)}
-        {reset && tip('Back to the default', (
+        {buttonTip('Add a stop', <button type="button" className="tk-gr-control" aria-label="Add a stop" {...Tip ? {} : { title: 'Add a stop' }} onClick={add}>+</button>)}
+        {reset && buttonTip('Back to the default', (
           <button type="button" className="tk-gr-control" aria-label="Reset" {...Tip ? {} : { title: 'Back to the default' }} onClick={() => { finish(); change(initial) }}>↺</button>
         ))}
-        {undo && tip(undoTip, (
+        {undo && buttonTip(undoTip, (
           <button type="button" className="tk-gr-control" aria-label="Undo" {...Tip ? {} : { title: undoTip }} disabled={!undo.canUndo} onClick={() => history('undo')}>↶</button>
         ))}
-        {undo && tip(redoTip, (
+        {undo && buttonTip(redoTip, (
           <button type="button" className="tk-gr-control" aria-label="Redo" {...Tip ? {} : { title: redoTip }} disabled={!undo.canRedo} onClick={() => history('redo')}>↷</button>
         ))}
       </div>
@@ -577,7 +584,7 @@ export function GradientEditor({
 
       {stop && current !== null && (
         <div className="tk-gr-stop">
-          {tip(picker ? 'Close the color picker' : 'Pick a color', (
+          {buttonTip(picker ? 'Close the color picker' : 'Pick a color', (
             <button
               ref={swatch}
               type="button"
@@ -602,7 +609,7 @@ export function GradientEditor({
             onEnd={() => finish('number')}
           />
           {format && format(stop[0]) !== String(stop[0]) && <span className="tk-gr-stop-value">{format(stop[0])}</span>}
-          {tip('Remove this stop', (
+          {buttonTip('Remove this stop', (
             <button
               type="button"
               className="tk-gr-control"
