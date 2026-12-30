@@ -88,7 +88,7 @@ export default {
 ```
 
 - **Every response** says how many rows its request had read when it was sent, in `X-D1-Rows-Read`.
-- **A request or cron run over its budget** is logged as one line of JSON, with each query's SQL and count (or passed to `over`). Work deferred with `ctx.waitUntil` counts toward the budget: the check waits for it. Turn on Workers Logs (`[observability]`) to keep those lines.
+- **A request or cron run over its budget** is logged as one line of JSON, with each query's SQL and count (or passed to `over`). Work deferred with `ctx.waitUntil` counts toward the budget: the check waits for it. Turn on Workers Logs (`[observability]`) to keep those lines. Reading them through the API (the telemetry query endpoint) takes a token with Workers Observability Read; without it, an account-owned token gets a 403, code 10104 (found by ctbk). The dashboard's Logs tab needs nothing more.
 - **In tests**, run a page's real requests against production's schema in a local D1 (wrangler's `getPlatformProxy`), and check `rowsRead(response)` against the budget. A test catches a bad plan before it ships; the log catches what tests missed.
 - **Anywhere else:** `const rows = new RowsRead()`, use `rows.wrap(env.DB)` in place of `env.DB`, then read `rows.total` and `rows.queries`.
 
