@@ -5,7 +5,7 @@ import { useState } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { ColorPicker, type ColorPickerProps } from '../src/ColorPicker.js'
 import { oklch } from '../src/core.js'
-import { GradientEditor, PRESETS, type Presets, type Ramp } from '../src/index.js'
+import { GradientEditor, PRESETS, type Presets, type Ramp, type TipProps } from '../src/index.js'
 
 /** What the picker or editor sent, in order: each color or ramp, and gestures' `'start'` and `'end'` */
 let events: unknown[]
@@ -76,6 +76,26 @@ describe('ColorPicker', () => {
       ['start', '#5e66b3', 'end'],
       ['start', '#6069b6', '#636cba', 'end'],
     ])
+  })
+
+  it("keeps the keys its sliders use from the page's own shortcuts (jc-taxes pans its map by arrows)", async () => {
+    const user = userEvent.setup()
+    const reached: string[] = []
+    const listen = (e: globalThis.KeyboardEvent) => { reached.push(e.key) }
+    window.addEventListener('keydown', listen)
+    try {
+      render(<Picker start="#5b63b0" />)
+      for (const name of ['Lightness', 'Chroma', 'Hue']) {
+        act(() => slider(name).focus())
+        await user.keyboard('{ArrowRight}{ArrowUp}{ArrowLeft}{ArrowDown}{Shift>}{ArrowRight}{/Shift}{Home}{End}x')
+      }
+      expect([reached, readout()]).toEqual([
+        ['Shift', 'x', 'Shift', 'x', 'Shift', 'x'],
+        [['100', '100%'], ['0.33', '0.33'], ['360', '360°']],
+      ])
+    } finally {
+      window.removeEventListener('keydown', listen)
+    }
   })
 
   it('a drag along the hue track is one gesture, its changes at most one a frame, ending where it let go', () => {
@@ -177,6 +197,42 @@ describe('the editor\'s picker', () => {
     fireEvent.click(screen.getByRole('button', { name: /^Stop color/ }))
     return screen.findByRole('group', { name: 'Stop color' })
   }
+
+  it('buttons\' tips open on a mouse\'s hover only (a tap on a phone left them open); a handle\'s value tip opens on touch too', async () => {
+    const seen = new Map<string, boolean | undefined>()
+    function SpyTip({ content, children, mouseOnly }: TipProps) {
+      seen.set(String(content), mouseOnly)
+      return <>{children}</>
+    }
+    ;(window as { EyeDropper?: unknown }).EyeDropper = class { open = async () => ({ sRGBHex: '#123456' }) }
+    render(
+      <GradientEditor
+        value={THREE}
+        onChange={() => {}}
+        reverse
+        initial="viridis"
+        undo={{ undo() {}, redo() {}, canUndo: true, canRedo: false }}
+        Tip={SpyTip}
+      />,
+    )
+    await open(1)
+    expect(Object.fromEntries(seen)).toEqual({
+      'Reverse the ramp': true,
+      'Add a stop': true,
+      'Back to the default': true,
+      'Undo (Ctrl+Z)': true,
+      'Redo (Ctrl+Shift+Z)': true,
+      0: undefined,
+      0.5: undefined,
+      1: undefined,
+      'Pick a color': true,
+      'Remove this stop': true,
+      'Close the color picker': true,
+      'Pick a color from the screen': true,
+      '#000000': true,
+      '#ffffff': true,
+    })
+  })
 
   it('opens from the stop\'s swatch button, changing nothing, and offers the other stops\' colors, then the site\'s', async () => {
     render(<Editor start={THREE} swatches={['#ff0000', '#ffffff']} />)
