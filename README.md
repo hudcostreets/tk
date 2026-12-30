@@ -6,7 +6,7 @@ Small packages for things that kept getting copied between [Hudson County Comple
 
 Each project that uses it keeps its own repo, infrastructure and credentials. This repo only holds libraries, and consumers pin them by commit.
 
-**Status:** [`tk-cfw`], [`tk-multi-select`], [`tk-tooltip`], [`tk-toggle`], [`tk-catalog`], [`tk-og`], [`tk-replay`], [`tk-movie`] and [`tk-gradient`] are built.
+**Status:** [`tk-cfw`], [`tk-multi-select`], [`tk-tooltip`], [`tk-toggle`], [`tk-catalog`], [`tk-og`], [`tk-replay`], [`tk-movie`], [`tk-gradient`] and [`tk-keyframes`] are built.
 
 ## Packages
 
@@ -21,6 +21,7 @@ Each project that uses it keeps its own repo, infrastructure and credentials. Th
 | [`tk-replay`] | Vehicles moving along timed paths on a map: where each is at a moment, deck.gl layers for trails and dots, a playback clock, and a movie mode for recording |
 | [`tk-movie`] | Videos of a map page: one movie-mode contract (`window.__movie`), recorded in the visitor's browser, rendered with Playwright and ffmpeg, or queued from a site's Worker to its own hosted renderer |
 | [`tk-gradient`] | Color ramps: the color at any value, mixed in OKLab, OKLCH or sRGB on a linear, sqrt or log scale, with presets, themes, contrast checks and a URL codec, DOM-free; and a React editor for the stops, by mouse, touch or keyboard |
+| [`tk-keyframes`] | Values that move between keyframes, each segment paced by its own ease (named, or a cubic Bézier), DOM-free; and a React timeline (trim range, scrubbing, keyframe marks) and ease picker |
 
 And one Pulumi component:
 
@@ -69,6 +70,7 @@ cd demo && pnpm dev  # http://localhost:5445: each component, in each of its set
 [`tk-replay`]: js/packages/tk-replay
 [`tk-movie`]: js/packages/tk-movie
 [`tk-gradient`]: js/packages/tk-gradient
+[`tk-keyframes`]: js/packages/tk-keyframes
 [`tk-movie-infra`]: movie/infra
 [movie-runner]: movie/runner
 [plan]: specs/initial.md

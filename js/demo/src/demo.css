@@ -173,3 +173,33 @@ svg.years {
   margin-top: 0.75rem;
   border-radius: 4px;
 }
+
+/* tk-keyframes */
+.kf-stage {
+  position: relative;
+  height: 2.5em;
+  margin-top: 0.8em;
+  border-radius: 6px;
+  background: color-mix(in srgb, currentColor 6%, transparent);
+}
+.kf-box {
+  position: absolute;
+  top: 0.25em;
+  width: 2em;
+  height: 2em;
+  border-radius: 4px;
+  background: #f5c400;
+}
+.kf-buttons {
+  display: flex;
+  align-items: center;
+  gap: 0.5em;
+}
+.kf-t {
+  font-family: ui-monospace, monospace;
+  font-size: 0.85em;
+  opacity: 0.75;
+}
+.tk-kf-ease {
+  margin-top: 1.2em;
+}

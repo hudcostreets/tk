@@ -19,6 +19,7 @@
     "tk-multi-select": "workspace:*",
     "tk-replay": "workspace:*",
     "tk-gradient": "workspace:*",
+    "tk-keyframes": "workspace:*",
     "tk-toggle": "workspace:*",
     "tk-tooltip": "workspace:*"
   },

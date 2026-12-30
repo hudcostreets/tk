@@ -125,3 +125,23 @@ So it belongs in tk, built the way `tk-gradient` is: a core with no DOM, and Rea
 [trimbar]: https://github.com/runsascoded/gify/blob/cfc3e86/src/components/TrimBar.tsx
 [picker]: https://github.com/runsascoded/gify/blob/cfc3e86/src/components/EasePicker.tsx
 [tests]: https://github.com/runsascoded/gify/blob/cfc3e86/test/keyframes.spec.ts
+
+## Outcome (2026-12-29)
+
+Built as `js/packages/tk-keyframes`, with 29 tests: gify's core tests ported with their exact values, Bézier eases checked against Chrome's, and the components on a fake clock. The demo's `#tk-keyframes` section has a number track on a clock with no media.
+
+What gify's adoption should know (its names → tk's):
+- `Key` is `{ t, value, ease }`: `crop` is now `value`. `cropAt(keys, t)` is `valueAt(keys, t, rect)`. `EASES` is a list of names, with `easeAt(ease, u)` for the curves. `widest(keys, fallback)`, `reshape`, `setKey`, `segmentAt`, `setEase` and `KEY_EPS` keep their behavior. `removeKey` and `{ bezier }` eases are new.
+- `TrimBar` → `Timeline`: `videoRef` → `clock` (any ref to a `<video>` works), `setTrim` → `onTrim`, and `strip` and `marks` as before. `tall` is gone: set `--tk-kf-height` (gify's tall track was 72px).
+- `EasePicker`: `videoRef` → `clock`, and `setKeys(f)` → `onChange(keys)`, called with the whole track.
+- `usePlayhead(clock, enabled)` and `formatTime` (gify's `fmtTime`) are exported.
+- Accessible names are kept: "Keyframe at 0:01.90", "Trim start" and "Trim end" (now sliders, focusable), and the ease radios Linear, Smooth, In, Out and Hold. Classes are tk's: `.key-mark` → `.tk-kf-mark`, `.key-seg` → `.tk-kf-seg`, `.seg-span` → `.tk-kf-span`.
+- The ease buttons are tk-toggle's `Toggle`, so tk-keyframes depends on tk-toggle: import `tk-toggle/style.css` too. It's the first package in tk to depend on another. `stage-dist.sh` rewrites the dependency to `#dist&path:/js/packages/tk-toggle`.
+
+Added beyond the spec:
+- A press on a trim handle focuses it, so its arrow keys work next. A press on the track keeps `preventDefault`, so focus stays where it was.
+- `tsconfig.core.json` for tk-keyframes and tk-gradient: their cores typecheck against ES2022 alone, with no DOM, in `pnpm typecheck`. That proves "imports in a Worker".
+
+Checked in Chrome on the demo: playback moves the tint and the picker from segment to segment, a press on a diamond seeks, a scrub drag works, Hold flattens its segment, and a dragged trim handle takes ←/Shift+→. At Pixel 7 width, through Playwright, a touch swipe on the track scrubs without scrolling the page, a trim handle drags by touch, and a tap on a diamond seeks.
+
+Not checked: the React DevTools profiler. A test wraps the timeline in a `<Profiler>` and finds no commits across clock frames.

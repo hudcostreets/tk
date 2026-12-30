@@ -4,6 +4,7 @@
     { "path": "./packages/tk-catalog" },
     { "path": "./packages/tk-cfw" },
     { "path": "./packages/tk-gradient" },
+    { "path": "./packages/tk-keyframes" },
     { "path": "./packages/tk-movie" },
     { "path": "./packages/tk-multi-select" },
     { "path": "./packages/tk-og" },
