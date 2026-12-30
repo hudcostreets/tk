@@ -420,6 +420,23 @@ describe('gestures', () => {
 })
 
 describe('undo', () => {
+  it('with undo-redo-versions at its default debounce: a preset, then reverse at once, are two steps', async () => {
+    render(<WithHook start={THREE} presets={PRESETS} reverse />)
+    const user = userEvent.setup()
+    await user.selectOptions(screen.getByLabelText('Preset'), 'magma')
+    const magma = stops()
+    await user.click(screen.getByRole('button', { name: 'Reverse' }))
+    const reversed = stops()
+    await user.click(screen.getByRole('button', { name: /^Undo/ }))
+    const once = stops()
+    await user.click(screen.getByRole('button', { name: /^Undo/ }))
+    expect([
+      reversed.map(([v, c]) => [+(1 - (v as number)).toFixed(3), c]).reverse(),
+      once,
+      stops(),
+    ]).toEqual([magma, magma, [[0, '#000000'], [0.5, '#ff0000'], [1, '#ffffff']]])
+  })
+
   it('with undo-redo-versions: a color picked, then "+" at once, are two steps', async () => {
     render(<WithHook start={THREE} />)
     act(() => screen.getAllByRole('slider')[1]!.focus())
