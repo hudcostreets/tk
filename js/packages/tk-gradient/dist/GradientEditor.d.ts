@@ -16,6 +16,13 @@ export interface Floor {
     color: string;
     ratio: number;
 }
+/** What the editor needs to offer undo and redo: undo-redo-versions' `useUndoable` returns one. */
+export interface Undo {
+    undo: () => void;
+    redo: () => void;
+    canUndo: boolean;
+    canRedo: boolean;
+}
 export interface GradientEditorProps {
     /** The ramp: a gradient, or a preset's name. An edit to a preset's stops makes it a gradient. */
     value: Ramp;
@@ -50,6 +57,11 @@ export interface GradientEditorProps {
     Tip?: ComponentType<TipProps> | undefined;
     /** The bar's name, for screen readers: "Color ramp" by default */
     label?: string | undefined;
+    /** Called as a gesture starts and ends (a drag, a held key, the color picker, typing a value): its `onChange` calls
+     *  are one edit. Outside a gesture, each `onChange` is one. */
+    onGesture?: ((phase: 'start' | 'end') => void) | undefined;
+    /** Undo and redo buttons, and ⌘Z / ⇧⌘Z (Ctrl+Z / Ctrl+Shift+Z / Ctrl+Y) while focus is in the editor */
+    undo?: Undo | undefined;
     className?: string | undefined;
 }
 /**
@@ -57,5 +69,5 @@ export interface GradientEditorProps {
  * mouse or touch, and move by arrow keys; a click or tap on the bar adds a stop in the color already there. The site
  * turns on a select of presets, a reverse button, a select of spaces, a select of scales, and a reset.
  */
-export declare function GradientEditor({ value, onChange, presets: sitePresets, dark, domain, scale, onScale, spaces, reverse, initial, marks, format, step: given, floor: floors, Tip, label, className, }: GradientEditorProps): ReactElement;
+export declare function GradientEditor({ value, onChange, presets: sitePresets, dark, domain, scale, onScale, spaces, reverse, initial, marks, format, step: given, floor: floors, Tip, label, onGesture, undo, className, }: GradientEditorProps): ReactElement;
 //# sourceMappingURL=GradientEditor.d.ts.map

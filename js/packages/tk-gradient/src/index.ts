@@ -6,4 +6,4 @@ export type {
   Along, Codec, CodecOptions, Domain, Gradient, Presets, RGB, Ramp, Resolve, Scale, Space, Stop, Themed,
 } from './core.js'
 export { GradientEditor } from './GradientEditor.js'
-export type { Floor, GradientEditorProps, Mark, TipProps } from './GradientEditor.js'
+export type { Floor, GradientEditorProps, Mark, TipProps, Undo } from './GradientEditor.js'
