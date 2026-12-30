@@ -79,8 +79,19 @@ It also reads jc-taxes' older `value:hex,value:hex…`. Stops without a space re
 | `floor` | `{ name, color, ratio }[]`: colors the ramp should stand out from, e.g. the background at 3:1 and a mean line at 2.5:1. Marks under one have their ticks in the warning color. Neighbors under the same floor share one ⚠, over a bracket from the first to the last, in a row under the labels; its tip says how bad it gets ("2011–2018 are under 3:1 against the background (#111111): 1.04:1 at worst, 2014 (#161616)", for `greys`). A lone one names its color ("2024 (#6068b5) is 2.47:1 against the mean line (#333333), under 2.5:1"). Without marks, the stops are checked. |
 | `Tip` | A tooltip component, e.g. `tk-tooltip`'s `Tooltip`. Without it, `title`s. |
 | `label` | The bar's name for screen readers: "Color ramp". |
+| `onGesture` | Called with `'start'` and `'end'` around a gesture, so a site can make its `onChange` calls one undo step: a drag (pointer down to up), a key held on a handle (first press to its release, or blur), the color picker (its first input to its `change`, or blur), and typing a value (focus to blur or Enter). Every other edit is one `onChange` outside any gesture. The two always pair, even through an unmount, and a gesture that changes nothing (a click on a handle) still sends both. |
+| `undo` | `{ undo, redo, canUndo, canRedo }`, as undo-redo-versions' `useUndoable` returns it: shows ↶ and ↷, each disabled when it can't act, and handles ⌘Z and ⇧⌘Z (Ctrl+Z, Ctrl+Shift+Z, Ctrl+Y) while focus is in the editor, so the page's own don't fire too. The value field keeps its own text undo. |
 
 A click or tap on the bar adds a stop there, in the color already there, and "+" adds one in the middle of the widest gap. A handle drags by mouse or touch; the page still scrolls on a vertical swipe across the bar. A focused handle moves 1% of the bar per arrow key and 10% with Shift, at least a `step` either way; Home and End go to the ends. Delete or Backspace removes it, down to 2 stops. The selected stop's color and value are in inputs under the bar. A stop dragged or typed past a neighbor keeps its handle, focus and selection.
+
+A preset's stops are fractions of the bar, so on a domain of years they fall between years (viridis over 2012–2026 has one at 2013.4). The first edit to a preset puts its stops on the `step` grid, each in the preset's color at its new value, two that land on one value becoming one; the edit then applies, and a drag or key move carries on with the same stop. Reversing a gradient along a `sqrt` or `log` scale snaps its stops too, keeping their colors. A preset reversed stays a name (`_r`).
+
+After an undo or redo, the selected stop stays selected if its index is still there. Focus stays where it was, if that's still in the editor and enabled; otherwise it goes to the selected stop's handle, or to the bar, so another ⌘Z still lands in the editor.
+
+```tsx
+const h = useUndoable(ramp, setRamp)
+<GradientEditor value={ramp} onChange={setRamp} onGesture={h.gesture} undo={h} … />
+```
 
 ## Styling
 
@@ -107,7 +118,7 @@ Classes, for anything else: `.tk-gr`, `.tk-gr-controls`, `.tk-gr-bar`, `.tk-gr-h
 
 ## Size
 
-Gzipped, with React left out (Vite 8, 2026-12-29): 2.6 kB for `colorAt`, `cssGradient`, `resolve` and `rampCodec` with the presets, which a Worker importing `tk-gradient/core` gets; 5.4 kB with the editor.
+Gzipped, with React left out (Vite 8, 2026-12-29): 2.6 kB for `colorAt`, `cssGradient`, `resolve` and `rampCodec` with the presets, which a Worker importing `tk-gradient/core` gets; 7.0 kB with the editor.
 
 ## Where it came from
 

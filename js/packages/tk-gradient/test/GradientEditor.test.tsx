@@ -3,17 +3,38 @@ import { act, cleanup, createEvent, fireEvent, render, screen } from '@testing-l
 import { userEvent } from '@testing-library/user-event'
 import { useState, type ReactNode } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { GradientEditor, PRESETS, type GradientEditorProps, type Ramp } from '../src/index.js'
+import { GradientEditor, PRESETS, type GradientEditorProps, type Ramp, type Undo } from '../src/index.js'
 
 const BW: Ramp = { stops: [[0, '#000000'], [1, '#ffffff']], space: 'rgb' }
 const THREE: Ramp = { stops: [[0, '#000000'], [0.5, '#ff0000'], [1, '#ffffff']], space: 'rgb' }
 
 /** The ramps the editor hands its `onChange`, in order */
 let changes: Ramp[]
+/** `onGesture`'s phases and each `onChange` (as `'change'`), in order */
+let events: string[]
 
-function Harness({ start, ...props }: Omit<GradientEditorProps, 'value' | 'onChange'> & { start: Ramp }) {
+function Harness({ start, gestures, ...props }: Omit<GradientEditorProps, 'value' | 'onChange'> & { start: Ramp, gestures?: boolean }) {
   const [value, setValue] = useState(start)
-  return <GradientEditor value={value} onChange={r => { changes.push(r); setValue(r) }} {...props} />
+  return (
+    <GradientEditor
+      value={value}
+      onChange={r => { changes.push(r); events.push('change'); setValue(r) }}
+      {...gestures ? { onGesture: (p: string) => { events.push(p) } } : {}}
+      {...props}
+    />
+  )
+}
+
+/** A site's history, as `useUndoable` keeps it: each `onChange` is a step */
+function Undoable({ start, ...props }: Omit<GradientEditorProps, 'value' | 'onChange' | 'undo'> & { start: Ramp }) {
+  const [{ past, at }, setHistory] = useState({ past: [start], at: 0 })
+  const undo: Undo = {
+    undo: () => setHistory(h => ({ ...h, at: h.at - 1 })),
+    redo: () => setHistory(h => ({ ...h, at: h.at + 1 })),
+    canUndo: at > 0,
+    canRedo: at < past.length - 1,
+  }
+  return <GradientEditor value={past[at]!} onChange={r => setHistory(h => ({ past: [...h.past.slice(0, h.at + 1), r], at: h.at + 1 }))} undo={undo} {...props} />
 }
 
 /** Each handle's value and color, from its ARIA attributes, as the editor shows them */
@@ -23,6 +44,7 @@ const bar = () => screen.getByRole('group', { name: 'Color ramp' })
 
 beforeEach(() => {
   changes = []
+  events = []
   // happy-dom lays nothing out: the bar is 200px wide, from x = 100
   vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (this: HTMLElement) {
     return { left: 100, width: 200, top: 0, height: 20, right: 300, bottom: 20, x: 100, y: 0, toJSON: () => ({}) } as DOMRect
@@ -276,5 +298,248 @@ describe('GradientEditor', () => {
     const dark = stops()
     act(() => rerender(<GradientEditor value="shades" onChange={() => {}} presets={presets} dark={false} />))
     expect([dark, stops()]).toEqual([[[0, '#5b63b0'], [1, '#8189d6']], [[0, '#8189d6'], [1, '#5b63b0']]])
+  })
+})
+
+describe('gestures', () => {
+  it('a drag is one gesture, however many moves; a click on a handle is one with no change', () => {
+    render(<Harness start={THREE} gestures />)
+    const handle = screen.getAllByRole('slider')[1]!
+    fireEvent.pointerDown(handle, { pointerId: 1, clientX: 200 })
+    fireEvent.pointerUp(handle, { pointerId: 1, clientX: 200 })
+    const click = [...events]
+    events.length = 0
+    fireEvent.pointerDown(handle, { pointerId: 1, clientX: 200 })
+    for (const clientX of [210, 220, 230]) fireEvent.pointerMove(handle, { pointerId: 1, clientX })
+    fireEvent.pointerUp(handle, { pointerId: 1, clientX: 230 })
+    expect([click, events, stops()]).toEqual([
+      ['start', 'end'],
+      ['start', 'change', 'change', 'change', 'end'],
+      [[0, '#000000'], [0.65, '#ff0000'], [1, '#ffffff']],
+    ])
+  })
+
+  it('a held key is one gesture, to its release; two presses are two', async () => {
+    render(<Harness start={THREE} gestures />)
+    act(() => screen.getAllByRole('slider')[1]!.focus())
+    const at = () => document.activeElement!
+    fireEvent.keyDown(at(), { key: 'ArrowRight' })
+    fireEvent.keyDown(at(), { key: 'ArrowRight', repeat: true })
+    fireEvent.keyDown(at(), { key: 'ArrowRight', repeat: true })
+    fireEvent.keyUp(at(), { key: 'ArrowRight' })
+    const held = [[...events], stops()]
+    events.length = 0
+    await userEvent.setup().keyboard('{ArrowRight}{ArrowRight}')
+    expect([held, [events, stops()]]).toEqual([
+      [['start', 'change', 'change', 'change', 'end'], [[0, '#000000'], [0.53, '#ff0000'], [1, '#ffffff']]],
+      [['start', 'change', 'end', 'start', 'change', 'end'], [[0, '#000000'], [0.55, '#ff0000'], [1, '#ffffff']]],
+    ])
+  })
+
+  it('a held key stays one gesture as its stop passes a neighbor, and focus moves with it', () => {
+    render(<Harness start={{ stops: [[0, '#000000'], [0.5, '#ff0000'], [0.52, '#00ff00'], [1, '#ffffff']], space: 'rgb' }} gestures />)
+    act(() => screen.getAllByRole('slider')[1]!.focus())
+    const at = () => document.activeElement!
+    fireEvent.keyDown(at(), { key: 'ArrowRight', shiftKey: true })
+    fireEvent.keyDown(at(), { key: 'ArrowRight', shiftKey: true, repeat: true })
+    fireEvent.keyUp(at(), { key: 'ArrowRight', shiftKey: true })
+    expect([events, stops(), focused()]).toEqual([
+      ['start', 'change', 'change', 'end'],
+      [[0, '#000000'], [0.52, '#00ff00'], [0.7, '#ff0000'], [1, '#ffffff']],
+      '0.7',
+    ])
+  })
+
+  it('the color picker is one gesture, from its first input to its `change`', () => {
+    render(<Harness start={THREE} gestures />)
+    act(() => screen.getAllByRole('slider')[1]!.focus())
+    const input = screen.getByLabelText('Stop color')
+    fireEvent.input(input, { target: { value: '#0000ff' } })
+    fireEvent.input(input, { target: { value: '#00ff00' } })
+    fireEvent.change(input, { target: { value: '#00ff00' } })
+    expect([events, stops()]).toEqual([
+      ['start', 'change', 'change', 'end'],
+      [[0, '#000000'], [0.5, '#00ff00'], [1, '#ffffff']],
+    ])
+  })
+
+  it('typing a value is one gesture, from focus to blur or Enter', () => {
+    render(<Harness start={{ stops: [[2011, '#000000'], [2026, '#ffffff']], space: 'rgb' }} domain={[2011, 2026]} step={1} gestures />)
+    act(() => screen.getAllByRole('slider')[0]!.focus())
+    const value = screen.getByLabelText('Stop value')
+    act(() => value.focus())
+    // Clamped to the domain on the way, 2, 20 and 201 leave the stop at 2011
+    for (const typed of ['', '2', '20', '201', '2015']) fireEvent.change(value, { target: { value: typed } })
+    fireEvent.keyDown(value, { key: 'Enter' })
+    fireEvent.change(value, { target: { value: '2016' } })
+    act(() => value.blur())
+    expect([events, stops()]).toEqual([
+      ['start', 'change', 'end', 'start', 'change', 'end'],
+      [[2016, '#000000'], [2026, '#ffffff']],
+    ])
+  })
+
+  it('a click on the bar, add, remove, reverse and a preset are one change each, outside any gesture', async () => {
+    const user = userEvent.setup()
+    render(<Harness start={THREE} presets={PRESETS} reverse gestures />)
+    await user.pointer({ target: bar(), coords: { clientX: 150 }, keys: '[MouseLeft]' })
+    await user.click(screen.getByRole('button', { name: 'Add a stop' }))
+    await user.click(screen.getByRole('button', { name: 'Remove this stop' }))
+    await user.click(screen.getByRole('button', { name: 'Reverse' }))
+    await user.selectOptions(screen.getByLabelText('Preset'), 'magma')
+    expect(events).toEqual(['change', 'change', 'change', 'change', 'change'])
+  })
+
+  it('an unmount mid-drag ends the gesture, and the drag', () => {
+    const { unmount } = render(<Harness start={THREE} gestures />)
+    const handle = screen.getAllByRole('slider')[1]!
+    fireEvent.pointerDown(handle, { pointerId: 1, clientX: 200 })
+    fireEvent.pointerMove(handle, { pointerId: 1, clientX: 250 })
+    unmount()
+    fireEvent.pointerMove(window, { pointerId: 1, clientX: 270 })
+    fireEvent.pointerUp(window, { pointerId: 1, clientX: 270 })
+    expect(events).toEqual(['start', 'change', 'end'])
+  })
+
+  it('a gesture still open ends before the next edit', async () => {
+    render(<Harness start={THREE} gestures />)
+    act(() => screen.getAllByRole('slider')[1]!.focus())
+    // The picker hasn't sent `change` (it's still open) when "+" is clicked
+    fireEvent.input(screen.getByLabelText('Stop color'), { target: { value: '#0000ff' } })
+    await userEvent.setup().click(screen.getByRole('button', { name: 'Add a stop' }))
+    expect(events).toEqual(['start', 'change', 'end', 'change'])
+  })
+})
+
+describe('undo', () => {
+  it('shows ↶ and ↷, disabled when they can\'t act, with tips', () => {
+    const undo: Undo = { undo: () => {}, redo: () => {}, canUndo: true, canRedo: false }
+    render(<GradientEditor value={THREE} onChange={() => {}} undo={undo} />)
+    const [u, r] = [screen.getByRole('button', { name: 'Undo' }), screen.getByRole('button', { name: 'Redo' })] as HTMLButtonElement[]
+    expect([[u!.textContent, u!.disabled, u!.title], [r!.textContent, r!.disabled, r!.title]]).toEqual([
+      ['↶', false, 'Undo (Ctrl+Z)'],
+      ['↷', true, 'Redo (Ctrl+Shift+Z)'],
+    ])
+  })
+
+  it('⌘Z undoes and ⇧⌘Z and Ctrl+Y redo, in the editor only, and the page doesn\'t see them; a text field keeps its own', async () => {
+    const user = userEvent.setup()
+    const calls: string[] = []
+    const reached: string[] = []
+    const listen = (e: globalThis.KeyboardEvent) => { if (e.metaKey || e.ctrlKey) reached.push(e.key) }
+    window.addEventListener('keydown', listen)
+    try {
+      const undo: Undo = { undo: () => calls.push('undo'), redo: () => calls.push('redo'), canUndo: true, canRedo: true }
+      render(<GradientEditor value={THREE} onChange={() => {}} undo={undo} />)
+      await user.click(screen.getAllByRole('slider')[1]!)
+      await user.keyboard('{Meta>}z{/Meta}{Meta>}{Shift>}Z{/Shift}{/Meta}{Control>}y{/Control}')
+      const onHandle = [...calls]
+      await user.click(screen.getByLabelText('Stop value'))
+      await user.keyboard('{Meta>}z{/Meta}')
+      expect([onHandle, calls, reached]).toEqual([['undo', 'redo', 'redo'], ['undo', 'redo', 'redo'], ['Meta', 'Meta', 'Shift', 'Control', 'Meta', 'z']])
+    } finally {
+      window.removeEventListener('keydown', listen)
+    }
+  })
+
+  it('without `undo`, no buttons, and ⌘Z goes on to the page', () => {
+    render(<Harness start={THREE} />)
+    const handle = screen.getAllByRole('slider')[1]!
+    act(() => handle.focus())
+    const e = createEvent.keyDown(handle, { key: 'z', metaKey: true })
+    fireEvent(handle, e)
+    expect([screen.queryByRole('button', { name: 'Undo' }), e.defaultPrevented]).toEqual([null, false])
+  })
+
+  it('after an undo takes away the focused stop, nothing is selected and focus is still in the editor', async () => {
+    const user = userEvent.setup()
+    render(<Undoable start={THREE} />)
+    // A stop at 1, after the white one: the last
+    await user.pointer({ target: bar(), coords: { clientX: 300 }, keys: '[MouseLeft]' })
+    const added = [stops().length, focused()]
+    await user.keyboard('{Meta>}z{/Meta}')
+    expect([added, stops().length, document.querySelectorAll('[data-selected]').length, document.activeElement === bar()]).toEqual([
+      [4, '1'],
+      3,
+      0,
+      true,
+    ])
+  })
+
+  it('after an undo, the selected stop stays selected, and focus stays on its handle', async () => {
+    const user = userEvent.setup()
+    render(<Undoable start={THREE} />)
+    await user.click(screen.getAllByRole('slider')[1]!)
+    await user.keyboard('{ArrowRight}{ArrowRight}{Meta>}z{/Meta}')
+    const once = [stops(), focused()]
+    await user.keyboard('{Meta>}{Shift>}z{/Shift}{/Meta}')
+    expect([once, [stops(), focused()]]).toEqual([
+      [[[0, '#000000'], [0.51, '#ff0000'], [1, '#ffffff']], '0.51'],
+      [[[0, '#000000'], [0.52, '#ff0000'], [1, '#ffffff']], '0.52'],
+    ])
+  })
+
+  it('the buttons keep focus while they can act, and hand it to the bar when they can\'t', async () => {
+    const user = userEvent.setup()
+    render(<Undoable start={THREE} />)
+    await user.click(screen.getByRole('button', { name: 'Add a stop' }))
+    await user.click(screen.getByRole('button', { name: 'Add a stop' }))
+    const undo = screen.getByRole('button', { name: 'Undo' }) as HTMLButtonElement
+    await user.click(undo)
+    const once = [stops().length, document.activeElement === undo]
+    await user.click(undo)
+    expect([once, [stops().length, undo.disabled, document.activeElement === bar()]]).toEqual([[4, true], [3, true, true]])
+  })
+})
+
+describe('snapping', () => {
+  it('an edit to a preset puts its stops on the step grid, in its colors there', () => {
+    render(<Harness start="viridis" domain={[2012, 2026]} step={1} />)
+    // At 2013.4
+    act(() => screen.getAllByRole('slider')[1]!.focus())
+    fireEvent.input(screen.getByLabelText('Stop color'), { target: { value: '#ff0000' } })
+    expect(changes).toEqual([{
+      stops: [
+        [2012, '#440154'], [2013, '#ff0000'], [2015, '#404888'], [2016, '#375b8c'], [2018, '#287f8e'], [2019, '#21918c'],
+        [2020, '#21a187'], [2022, '#4dc26c'], [2023, '#73ce57'], [2025, '#d0e126'], [2026, '#fde725'],
+      ],
+    }])
+  })
+
+  it('two of a preset\'s stops on one value become one, and the edited one is the one kept', () => {
+    render(<Harness start="viridis" domain={[2012, 2015]} step={1} />)
+    // At 2012.3: on the grid, the same as the first
+    act(() => screen.getAllByRole('slider')[1]!.focus())
+    fireEvent.input(screen.getByLabelText('Stop color'), { target: { value: '#ff0000' } })
+    const selected = screen.getAllByRole('slider').flatMap((h, i) => h.hasAttribute('data-selected') ? [i] : [])
+    expect([changes, selected]).toEqual([
+      [{ stops: [[2012, '#ff0000'], [2013, '#32678d'], [2014, '#3ab778'], [2015, '#fde725']] }],
+      [0],
+    ])
+  })
+
+  it('a drag continues on its stop as a preset\'s stops land on the grid, and its handle goes', () => {
+    render(<Harness start="viridis" domain={[2012, 2018]} step={1} gestures />)
+    // The 10th of 11, at 2017.4: on the grid it's the 6th of 7, at 2017
+    const handle = screen.getAllByRole('slider')[9]!
+    fireEvent.pointerDown(handle, { pointerId: 1, clientX: 280 })
+    fireEvent.pointerMove(handle, { pointerId: 1, clientX: 234 })
+    const gone = handle.isConnected
+    // Its handle is gone, so moves reach the page from what's under the pointer
+    fireEvent.pointerMove(bar(), { pointerId: 1, clientX: 200 })
+    fireEvent.pointerUp(bar(), { pointerId: 1, clientX: 200 })
+    expect([gone, events, stops(), screen.getAllByRole('slider').flatMap((h, i) => h.hasAttribute('data-selected') ? [i] : [])]).toEqual([
+      false,
+      ['start', 'change', 'change', 'end'],
+      [[2012, '#440154'], [2013, '#443a81'], [2014, '#32678d'], [2015, '#21918c'], [2015, '#92d647'], [2016, '#3ab778'], [2018, '#fde725']],
+      [4],
+    ])
+  })
+
+  it('reversing along a sqrt scale puts stops on the grid, in their own colors', async () => {
+    render(<Harness start={{ stops: [[0, '#000000'], [50, '#ff0000'], [100, '#ffffff']], space: 'rgb' }} domain={[0, 100]} scale="sqrt" step={1} reverse />)
+    await userEvent.setup().click(screen.getByRole('button', { name: 'Reverse' }))
+    // Unsnapped, the red stop would be at 8.5786…
+    expect(changes).toEqual([{ stops: [[0, '#ffffff'], [9, '#ff0000'], [100, '#000000']], space: 'rgb' }])
   })
 })

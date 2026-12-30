@@ -109,3 +109,19 @@ Exact equality, in `test/GradientEditor.test.tsx`'s style. Record `onGesture`'s 
 - path is told the SHA, so it can wire `useUndoable` into its year-colors editor once undo-redo-versions' hook is released too. The two can land in either order: `onGesture` and `undo` are unused until a site passes them.
 
 [undo-redo-versions]: https://github.com/runsascoded/undo-redo-versions
+
+## Outcome (2026-12-29)
+
+Built as specified, in `GradientEditor.tsx`, with 18 tests in `test/GradientEditor.test.tsx` (304 in the workspace). The demo's two site editors (`#tk-gradient`, years and dollars) use a small stand-in for `useUndoable`.
+
+Where it differs from the spec, or adds to it:
+- **Reversing a gradient snaps its stops but keeps their colors.** The spec said to snap them "the same way" as a preset's, recolored from the gradient. That turned a user's `#ff0000` into `#fc0000` on a sqrt scale. A preset's stops are still recolored from the preset, since the preset as a whole was the choice.
+- **Focus after an undo or redo** stays where it was, if that's still in the editor and enabled. Otherwise it goes to the selected stop's handle, or to the bar. A keyboard user pressing ↶ repeatedly keeps focus on it; when it disables, focus goes to the bar (`tabIndex={-1}` while `undo` is set).
+- **A drag follows its pointer on `window`**, not on its handle. When a preset's stops merge on the grid, the dragged handle can unmount mid-drag (viridis over 2012–2018: 11 stops become 7), and the drag carries on with its stop.
+- **One gesture at a time.** A new gesture, or any single-step edit, first ends one still open (for example, the color picker hasn't sent `change` when "+" is clicked), so `'start'` and `'end'` never nest.
+- **The value field:** a change after Enter starts a new gesture, to blur or the next Enter.
+- **A held key stays one gesture as its stop passes a neighbor**, though focus moves to another handle: it ends on that key's release, or when focus leaves the bar.
+- **Colors at grid values:** after snapping, they're the preset's at the stops' values. Between two snapped stops, they're mixed from those stops, so they can differ slightly from the preset's there.
+- `undo` and `redo` are called only while `canUndo` or `canRedo`.
+
+Checked in Chrome on the demo: a mouse drag on viridis is one step, ⌘Z returns `viridis` by name, and ⇧⌘Z redoes it, with stops on whole years. ↶ keeps focus until it disables, then the bar has it, and ⇧⌘Z from there redoes. The tip reads "Undo (⌘Z)". At Pixel 7 width, through Playwright, a touch drag is one step and a tap on ↶ undoes it.
