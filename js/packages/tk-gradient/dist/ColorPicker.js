@@ -1,0 +1,241 @@
+import { jsx as _jsx, jsxs as _jsxs } from "react/jsx-runtime";
+import { useEffect, useRef, useState, } from 'react';
+import { isHex, normalHex } from './color.js';
+import { fromOklch, maxChroma, oklch } from './oklch.js';
+const { abs, max, min, round } = Math;
+/** The chroma slider's end: sRGB's most chromatic color, magenta, is about 0.32 */
+export const CHROMA_MAX = 0.33;
+const CHANNELS = [
+    { label: 'Lightness', end: 1, step: 0.01, big: 0.1, now: v => +(v * 100).toFixed(1), nowEnd: 100, text: v => `${round(v * 100)}%` },
+    { label: 'Chroma', end: CHROMA_MAX, step: 0.005, big: 0.05, now: v => +v.toFixed(3), nowEnd: CHROMA_MAX, text: v => String(+v.toFixed(3)) },
+    { label: 'Hue', end: 360, step: 1, big: 15, wraps: true, now: v => +v.toFixed(1), nowEnd: 360, text: v => `${round(v)}°` },
+];
+/** Samples per track */
+const SAMPLES = [12, 10, 24];
+const pct = (p) => `${+(p * 100).toFixed(3)}%`;
+const css = (stops) => `linear-gradient(to right, ${stops.map(([hex, p]) => `${hex} ${pct(p)}`).join(', ')})`;
+/** `hex` in OKLCH, keeping `hue` for a gray, which has none: raising its chroma brings that hue back */
+function lchOf(hex, hue) {
+    const [L, C, H] = oklch(hex);
+    return [L, C, C === 0 ? hue : H];
+}
+const eyeDropper = () => typeof window === 'undefined' ? undefined : window.EyeDropper;
+/**
+ * A color picker drawn in the page, so a color previews as it's chosen on every platform (Android's native one sends
+ * nothing until "Set"): OKLCH lightness, chroma and hue sliders, a hex field, swatches, and an eyedropper where the
+ * browser has one. The sliders keep the chroma and hue the user set: a lightness or hue where that chroma is out of
+ * sRGB's gamut gives the most there is (`fromOklch`), and moving back gives the original color again.
+ */
+export function ColorPicker({ value, onChange, onGesture, swatches = [], Tip, label = 'Color', onClose, id, className, }) {
+    const shown = normalHex(value);
+    const [lch, setLch] = useState(() => lchOf(shown, 0));
+    const latest = useRef(lch);
+    latest.current = lch;
+    // The color the picker last sent or was given. A `value` that differs is someone else's change (an undo, another
+    // stop): the sliders follow it. One that matches is the picker's own, coming back.
+    const known = useRef(shown);
+    const [seen, setSeen] = useState(shown);
+    if (seen !== shown) {
+        setSeen(shown);
+        if (shown !== known.current) {
+            known.current = shown;
+            setLch(lchOf(shown, lch[2]));
+        }
+    }
+    const change = useRef(onChange);
+    change.current = onChange;
+    const report = useRef(onGesture);
+    report.current = onGesture;
+    const open = useRef(false);
+    const pending = useRef(null);
+    const frame = useRef(0);
+    function send(hex) {
+        if (hex === known.current)
+            return;
+        known.current = hex;
+        change.current(hex);
+    }
+    function flush() {
+        if (frame.current)
+            cancelAnimationFrame(frame.current);
+        frame.current = 0;
+        const hex = pending.current;
+        pending.current = null;
+        if (hex !== null)
+            send(hex);
+    }
+    function begin() {
+        if (open.current)
+            return;
+        open.current = true;
+        report.current?.('start');
+    }
+    function finish() {
+        flush();
+        if (!open.current)
+            return;
+        open.current = false;
+        report.current?.('end');
+    }
+    useEffect(() => finish, []);
+    /** A change on its own: a swatch, or the eyedropper's pick */
+    function single(hex) {
+        finish();
+        setLch(lchOf(hex, latest.current[2]));
+        report.current?.('start');
+        send(hex);
+        report.current?.('end');
+    }
+    /** Set channel `i`: the thumb moves at once, and the color goes out now (keys) or by the next frame (a drag, so a
+     *  site that redraws slowly doesn't hold the thumb back) */
+    function set(i, v, soon) {
+        const next = [...latest.current];
+        next[i] = v;
+        latest.current = next;
+        setLch(next);
+        const hex = fromOklch(next);
+        if (!soon) {
+            flush();
+            send(hex);
+            return;
+        }
+        pending.current = hex;
+        if (!frame.current)
+            frame.current = requestAnimationFrame(flush);
+    }
+    const [L, C, H] = lch;
+    const color = fromOklch(lch);
+    const edge = maxChroma(L, H);
+    const sample = (n, at) => Array.from({ length: n + 1 }, (_, k) => [fromOklch(at(k / n)), k / n]);
+    const tracks = [
+        css(sample(SAMPLES[0], t => [t, C, H])),
+        css([...sample(SAMPLES[1], t => [L, t * edge, H]).map(([hex, p]) => [hex, p * edge / CHROMA_MAX]), [fromOklch([L, edge, H]), 1]]),
+        css(sample(SAMPLES[2], t => [L, C, t * 360])),
+    ];
+    const [typing, setTyping] = useState(null);
+    const tip = (content, child, key) => Tip ? _jsx(Tip, { content: content, children: child }, key) : child;
+    const offered = [...new Set(swatches.map(normalHex))];
+    const Dropper = eyeDropper();
+    return (_jsxs("div", { id: id, className: ['tk-gr-picker', className].filter(Boolean).join(' '), role: "group", "aria-label": label, onKeyDown: e => {
+            if (e.key !== 'Escape' || !onClose)
+                return;
+            e.preventDefault();
+            e.stopPropagation();
+            finish();
+            onClose();
+        }, children: [CHANNELS.map((ch, i) => (_jsx(Slider, { channel: ch, value: lch[i], track: tracks[i], ...i === 1 ? { past: edge / CHROMA_MAX } : {}, color: color, onValue: (v, soon) => set(i, v, soon), onStart: begin, onEnd: finish }, ch.label))), _jsxs("div", { className: "tk-gr-pk-row", children: [_jsx("input", { className: "tk-gr-control tk-gr-pk-hex", "aria-label": "Hex", spellCheck: false, autoComplete: "off", maxLength: 7, value: typing ?? color, "aria-invalid": typing !== null && !isHex(typing) ? true : undefined, onFocus: () => {
+                            setTyping(color);
+                            begin();
+                        }, onChange: e => {
+                            const text = e.target.value;
+                            setTyping(text);
+                            if (!isHex(text))
+                                return;
+                            begin();
+                            const hex = normalHex(text);
+                            setLch(lchOf(hex, latest.current[2]));
+                            flush();
+                            send(hex);
+                        }, onKeyDown: e => {
+                            if (e.key !== 'Enter')
+                                return;
+                            finish();
+                            if (typing !== null && isHex(typing))
+                                setTyping(normalHex(typing));
+                        }, onBlur: () => {
+                            setTyping(null);
+                            finish();
+                        } }), Dropper && tip('Pick a color from the screen', (_jsx("button", { type: "button", className: "tk-gr-control tk-gr-pk-dropper", "aria-label": "Pick a color from the screen", ...Tip ? {} : { title: 'Pick a color from the screen' }, onClick: async () => {
+                            try {
+                                const { sRGBHex } = await new Dropper().open();
+                                if (isHex(sRGBHex))
+                                    single(normalHex(sRGBHex));
+                            }
+                            catch (e) {
+                                // Escape, or a click away: the user changed their mind
+                                if (e.name !== 'AbortError')
+                                    throw e;
+                            }
+                        }, children: _jsx("svg", { viewBox: "0 0 16 16", width: "1em", height: "1em", "aria-hidden": "true", children: _jsx("path", { fill: "currentColor", d: "M13.4 1.3a1.8 1.8 0 0 0-2.6 0L9 3.1 8.3 2.4 7.2 3.5l1 1-5.6 5.6-.5 2.6-.8.8 1.2 1.2.8-.8 2.6-.5 5.6-5.6 1 1 1.1-1.1-.7-.7 1.8-1.8a1.8 1.8 0 0 0 0-2.6l-1-1zM5.3 12.6l-1.7.3.3-1.7 5.4-5.4 1.4 1.4-5.4 5.4z" }) }) }))), offered.length > 0 && (_jsx("div", { className: "tk-gr-pk-swatches", role: "group", "aria-label": "Swatches", children: offered.map(hex => tip(hex, (_jsx("button", { type: "button", className: "tk-gr-pk-swatch", "aria-label": hex, ...Tip ? {} : { title: hex }, style: { background: hex }, onClick: () => single(hex) }, hex)), hex)) }))] })] }));
+}
+/** How far a touch moves sideways before it's a drag, not the start of a scroll (px) */
+const SLOP = 4;
+/**
+ * One OKLCH channel: drags by mouse or touch (the whole row is the target, 44px tall), and moves by arrow keys. A touch
+ * changes nothing until it moves sideways or lifts as a tap, so a vertical swipe across the picker scrolls the page.
+ */
+function Slider({ channel: ch, value, track, past, color, onValue, onStart, onEnd }) {
+    const bar = useRef(null);
+    const drag = useRef(null);
+    const held = useRef(null);
+    const at = (x) => {
+        const r = bar.current.getBoundingClientRect();
+        return min(max((x - r.left) / r.width, 0), 1) * ch.end;
+    };
+    const startAt = (d, x) => {
+        d.started = true;
+        onStart();
+        onValue(at(x), true);
+    };
+    /** `x`: where the pointer lifted. A touch that lifts there without having moved is a tap, which sets the value there */
+    const stop = (x) => {
+        const d = drag.current;
+        if (d === null)
+            return;
+        drag.current = null;
+        if (!d.started && x === undefined)
+            return;
+        if (!d.started)
+            startAt(d, x);
+        onEnd();
+    };
+    function onKeyDown(e) {
+        const by = { ArrowRight: 1, ArrowUp: 1, ArrowLeft: -1, ArrowDown: -1 }[e.key];
+        let v;
+        if (by !== undefined) {
+            v = value + by * (e.shiftKey ? ch.big : ch.step);
+            v = ch.wraps ? (v % ch.end + ch.end) % ch.end : min(max(v, 0), ch.end);
+        }
+        else if (e.key === 'Home')
+            v = 0;
+        else if (e.key === 'End')
+            v = ch.end;
+        else
+            return;
+        e.preventDefault();
+        if (held.current === null) {
+            held.current = e.key;
+            onStart();
+        }
+        onValue(v, false);
+    }
+    const release = () => {
+        if (held.current === null)
+            return;
+        held.current = null;
+        onEnd();
+    };
+    return (_jsxs("div", { className: "tk-gr-pk-channel", children: [_jsx("span", { className: "tk-gr-pk-label", "aria-hidden": "true", children: ch.label }), _jsx("div", { className: "tk-gr-pk-slider", role: "slider", tabIndex: 0, "aria-label": ch.label, "aria-valuemin": 0, "aria-valuemax": ch.nowEnd, "aria-valuenow": ch.now(value), "aria-valuetext": ch.text(value), onPointerDown: e => {
+                    if (e.button !== 0)
+                        return;
+                    // No text selection; focus goes to the slider, so its keys work next
+                    e.preventDefault();
+                    e.currentTarget.focus();
+                    e.currentTarget.setPointerCapture?.(e.pointerId);
+                    const d = { id: e.pointerId, x: e.clientX, started: false };
+                    drag.current = d;
+                    if (e.pointerType !== 'touch')
+                        startAt(d, e.clientX);
+                }, onPointerMove: (e) => {
+                    const d = drag.current;
+                    if (d?.id !== e.pointerId)
+                        return;
+                    if (d.started)
+                        onValue(at(e.clientX), true);
+                    else if (abs(e.clientX - d.x) > SLOP)
+                        startAt(d, e.clientX);
+                }, onPointerUp: e => { if (drag.current?.id === e.pointerId)
+                    stop(e.clientX); }, onPointerCancel: () => stop(), onLostPointerCapture: () => stop(), onKeyDown: onKeyDown, onKeyUp: e => { if (e.key === held.current)
+                    release(); }, onBlur: release, children: _jsxs("div", { ref: bar, className: "tk-gr-pk-track", style: { background: track }, children: [past !== undefined && past < 1 && _jsx("div", { className: "tk-gr-pk-past", style: { left: pct(past) } }), _jsx("div", { className: "tk-gr-pk-thumb", style: { left: pct(value / ch.end), background: color } })] }) })] }));
+}
+//# sourceMappingURL=ColorPicker.js.map

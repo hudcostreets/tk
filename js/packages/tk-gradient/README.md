@@ -1,6 +1,6 @@
 # `tk-gradient`
 
-Color ramps, and a React control to edit them. A ramp is a list of stops, `[value, hex]`, in the shape of a Plotly colorscale. The core gives the color at any value, mixed in OKLab, OKLCH or sRGB, along a linear, sqrt or log scale. It also has presets, themes, WCAG contrast, and a URL codec. It has no DOM, so a Worker drawing a card (`tk-og`) colors it as the page does. `GradientEditor` drags stops by mouse or touch, moves them by keys, and adds one where the bar is tapped, in the color already there.
+Color ramps, and a React control to edit them. A ramp is a list of stops, `[value, hex]`, in the shape of a Plotly colorscale. The core gives the color at any value, mixed in OKLab, OKLCH or sRGB, along a linear, sqrt or log scale. It also has presets, themes, WCAG contrast, and a URL codec. It has no DOM, so a Worker drawing a card (`tk-og`) colors it as the page does. `GradientEditor` drags stops by mouse or touch, moves them by keys, and adds one where the bar is tapped, in the color already there. A stop's color comes from a [picker in the page](#the-color-picker), so the ramp previews as it's chosen, on a phone too.
 
 ```tsx
 import { GradientEditor, PRESETS, colorAt, resolve, type Ramp } from 'tk-gradient'
@@ -77,12 +77,13 @@ It also reads jc-taxes' older `value:hex,value:hex…`. Stops without a space re
 | `format` | Values as the site writes them: the ends, tips, and the selected stop's. |
 | `step` | Values snap to multiples of it from the domain's low end. By default a thousandth of the domain, rounded down to a power of 10. |
 | `floor` | `{ name, color, ratio }[]`: colors the ramp should stand out from, e.g. the background at 3:1 and a mean line at 2.5:1. Marks under one have their ticks in the warning color. Neighbors under the same floor share one ⚠, over a bracket from the first to the last, in a row under the labels; its tip says how bad it gets ("2011–2018 are under 3:1 against the background (#111111): 1.04:1 at worst, 2014 (#161616)", for `greys`). A lone one names its color ("2024 (#6068b5) is 2.47:1 against the mean line (#333333), under 2.5:1"). Without marks, the stops are checked. |
+| `swatches` | Colors the color picker offers, after the ramp's other stops'. |
 | `Tip` | A tooltip component, e.g. `tk-tooltip`'s `Tooltip`. Without it, `title`s. |
 | `label` | The bar's name for screen readers: "Color ramp". |
-| `onGesture` | Called with `'start'` and `'end'` around a gesture, so a site can make its `onChange` calls one undo step: a drag (pointer down to up), a key held on a handle (first press to its release, or blur), the color picker (its first input to its `change`, or blur), and typing a value (focus to blur or Enter). Every other edit is a gesture of one `onChange`, so every change comes between a `'start'` and an `'end'`, and a history that commits a step a moment after its end (undo-redo-versions waits 50 ms) can't fold the next edit into it. The two always pair, even through an unmount, and a gesture that changes nothing (a click on a handle) still sends both. |
+| `onGesture` | Called with `'start'` and `'end'` around a gesture, so a site can make its `onChange` calls one undo step: a drag (pointer down to up); a key held on a handle (first press to its release, or blur); typing a value (focus to blur or Enter); and in the color picker, a slider's drag or held key, or typing in its hex field (focus to blur or Enter). Every other edit is a gesture of one `onChange`, so every change comes between a `'start'` and an `'end'`, and a history that commits a step a moment after its end (undo-redo-versions waits 50 ms) can't fold the next edit into it. The two always pair, even through an unmount, and a gesture that changes nothing (a click on a handle) still sends both. |
 | `undo` | `{ undo, redo, canUndo, canRedo }`, as undo-redo-versions' `useUndoable` returns it: shows ↶ and ↷, each disabled when it can't act, and handles ⌘Z and ⇧⌘Z (Ctrl+Z, Ctrl+Shift+Z, Ctrl+Y) while focus is in the editor, so the page's own don't fire too. The value field keeps its own text undo. |
 
-A click or tap on the bar adds a stop there, in the color already there, and "+" adds one in the middle of the widest gap. A handle drags by mouse or touch; the page still scrolls on a vertical swipe across the bar. A focused handle moves 1% of the bar per arrow key and 10% with Shift, at least a `step` either way; Home and End go to the ends. Delete or Backspace removes it, down to 2 stops. The selected stop's color and value are in inputs under the bar. A stop dragged or typed past a neighbor keeps its handle, focus and selection.
+A click or tap on the bar adds a stop there, in the color already there, and "+" adds one in the middle of the widest gap. A handle drags by mouse or touch; the page still scrolls on a vertical swipe across the bar. A focused handle moves 1% of the bar per arrow key and 10% with Shift, at least a `step` either way; Home and End go to the ends. Delete or Backspace removes it, down to 2 stops. Under the bar, the selected stop's color is a swatch button, which opens the color picker, and its value is an input. A stop dragged or typed past a neighbor keeps its handle, focus and selection.
 
 A preset's stops are fractions of the bar, so on a domain of years they fall between years (viridis over 2012–2026 has one at 2013.4). The first edit to a preset puts its stops on the `step` grid, each in the preset's color at its new value, two that land on one value becoming one; the edit then applies, and a drag or key move carries on with the same stop. Reversing a gradient along a `sqrt` or `log` scale snaps its stops too, keeping their colors. A preset reversed stays a name (`_r`).
 
@@ -94,6 +95,38 @@ With [undo-redo-versions]' `useUndoable` (`undo-redo-versions/react`), `sameRamp
 const h = useUndoable(ramp, setRamp, { equals: sameRamp })
 <GradientEditor value={ramp} onChange={setRamp} onGesture={h.gesture} undo={h} … />
 ```
+
+## The color picker
+
+Three sliders, for OKLCH's lightness, chroma and hue, so equal steps look equal; a hex field; an eyedropper, where the browser has the [EyeDropper API] (Chromium on the desktop); and swatches, the ramp's other stops' colors in order, then the site's `swatches`. Each slider's track shows the colors it would give, the other two held, as tk's own conversion gives them. It replaces `<input type="color">`, whose Android dialog sends the page nothing until Set is pressed.
+
+- **Opening it changes nothing.** A stop's hex goes to OKLCH and back only when a slider moves.
+- **It keeps the chroma you set.** Where a lightness or hue has less in sRGB, the color goes to the gamut's edge, at the same lightness and hue, and moving back brings the original color back. The chroma track runs to 0.33 at any lightness and hue, hatched past the edge. At chroma 0, hue keeps its place, so more chroma brings that hue back.
+- **Keys**: lightness by 1% (10% with Shift), chroma by 0.005 (0.05), hue by 1° (15°), wrapping around; Home and End go to the ends.
+- **Touch**: a sideways drag on a slider moves it, a tap sets it there, and a vertical swipe still scrolls the page. A drag sends at most one color a frame, and the thumb follows the finger even when the site redraws slowly.
+- It **stays open** as another stop is selected, and edits that one. It closes when its button is pressed again, on Escape (focus goes back to the button), when its stop is removed, or when a preset clears the selection. An undo while it's open moves its sliders to the stop's new color.
+
+**It loads when it's first wanted**: the editor `import()`s it when a pointer comes over the swatch button, or focus does, so a page that only shows a ramp doesn't fetch it. A bundler puts it, and the OKLCH math only it uses, in a chunk of its own.
+
+On its own, from `tk-gradient/picker`:
+
+```tsx
+import { ColorPicker } from 'tk-gradient/picker'
+
+<ColorPicker value={hex} onChange={setHex} onGesture={h.gesture} swatches={['#ff0000', '#00ff00']} />
+```
+
+| Prop | |
+|---|---|
+| `value`, `onChange` | The color, as hex; `onChange` gets `#rrggbb`. |
+| `onGesture` | `'start'` and `'end'` around each change: a slider's drag (pointer down to up), a key held on one (first press to its release), typing in the hex field (focus to blur or Enter), and a swatch or the eyedropper's pick (one change). |
+| `swatches` | Colors to offer as buttons, in order, duplicates dropped. |
+| `Tip` | A tooltip component for the swatches and the eyedropper. Without it, `title`s. |
+| `label` | The picker's name for screen readers: "Color" ("Stop color" in the editor). |
+| `onClose` | Called on Escape. |
+| `id`, `className` | On its root. |
+
+Its math is in the core, for a site's own use: `oklch(hex)` gives `[L, C, H]` (a gray has `C` and `H` of 0); `fromOklch([L, C, H])` gives hex, bringing a color outside sRGB in by its chroma, so its hue holds (`mix` clips each channel instead); `maxChroma(L, H)` is the gamut's edge; `isHex(s)` says whether `parseHex` takes `s`.
 
 ## Styling
 
@@ -113,14 +146,22 @@ Set these on the editor, an ancestor, or `:root`. Defaults follow the text color
 | `--tk-gr-control-hover-bg`, `--tk-gr-control-focus` | `--tk-tg-hover-bg`, `--tk-tg-focus`, else `currentColor` at 10%, `currentColor` |
 | `--tk-gr-control-padding`, `--tk-gr-control-font-size` | `0.2em 0.5em`; `--tk-tg-font-size`, else inherited |
 | `--tk-gr-control-disabled-opacity` | `--tk-tg-disabled-opacity`, else `0.4` |
+| `--tk-gr-swatch-width`, `--tk-gr-swatch-height` | `2.2em`, `1.6em`: the stop's color button |
+| `--tk-gr-picker-bg`, `--tk-gr-picker-padding` | `transparent`, `0.3em 0.6em 0.6em`: the color picker's box |
+| `--tk-gr-picker-label-width` | `5.2em`: the sliders' labels |
+| `--tk-gr-picker-target`, `--tk-gr-picker-thumb` | `44px`, `24px`: a slider's height to touch, and its thumb |
+| `--tk-gr-picker-track`, `--tk-gr-picker-track-radius` | `14px`, `7px` |
+| `--tk-gr-picker-past` | `rgb(128 128 128 / 0.7)`: the hatching past the gamut's edge, on the chroma track |
+| `--tk-gr-picker-swatch` | `1.8em`: the picker's swatches |
+| `--tk-gr-invalid`, `--tk-gr-mono` | `#e5484d`, `ui-monospace, monospace`: the hex field's border while what's typed isn't a color, and its font |
 
 The controls fall back to tk-toggle's variables, so a site that styles its toggles (as path does) gets matching controls without more CSS. The rules are single classes, so a site's own rules override them easily.
 
-Classes, for anything else: `.tk-gr`, `.tk-gr-controls`, `.tk-gr-bar`, `.tk-gr-handle` (with `data-selected`), `.tk-gr-marks`, `.tk-gr-mark` (with `data-low-contrast`, and `data-end` at an end), `.tk-gr-control`, `.tk-gr-warnings`, `.tk-gr-warn-run` (with `data-end` for a lone one at an end), `.tk-gr-warn`, `.tk-gr-ends`, `.tk-gr-stop`, `.tk-gr-stop-value`.
+Classes, for anything else: `.tk-gr`, `.tk-gr-controls`, `.tk-gr-bar`, `.tk-gr-handle` (with `data-selected`), `.tk-gr-marks`, `.tk-gr-mark` (with `data-low-contrast`, and `data-end` at an end), `.tk-gr-control`, `.tk-gr-warnings`, `.tk-gr-warn-run` (with `data-end` for a lone one at an end), `.tk-gr-warn`, `.tk-gr-ends`, `.tk-gr-stop`, `.tk-gr-swatch`, `.tk-gr-stop-value`; in the picker, `.tk-gr-picker`, `.tk-gr-pk-channel`, `.tk-gr-pk-label`, `.tk-gr-pk-slider`, `.tk-gr-pk-track`, `.tk-gr-pk-past`, `.tk-gr-pk-thumb`, `.tk-gr-pk-row`, `.tk-gr-pk-hex`, `.tk-gr-pk-dropper`, `.tk-gr-pk-swatches`, `.tk-gr-pk-swatch`.
 
 ## Size
 
-Gzipped, with React left out (Vite 8, 2026-12-29): 2.6 kB for `colorAt`, `cssGradient`, `resolve` and `rampCodec` with the presets, which a Worker importing `tk-gradient/core` gets; 7.0 kB with the editor.
+Gzipped, with React left out (Vite 8, 2026-12-29): 2.7 kB for `colorAt`, `cssGradient`, `resolve` and `rampCodec` with the presets, which a Worker importing `tk-gradient/core` gets; 7.4 kB with the editor. The color picker is 3.3 kB more, in its own chunk, fetched when it's first wanted.
 
 ## Where it came from
 
@@ -131,5 +172,7 @@ Changed on the way:
 - **Pointer events with capture**, so a handle drags by touch, and keeps dragging past the bar's ends. jc-taxes' listened for the mouse only.
 - **A new stop takes the color already there**, not gray, so adding one doesn't change the ramp.
 - **Keys**: each handle is a slider, which a screen reader announces with its value.
+- **A color picker in the page**, in place of `<input type="color">`: on Android, that opens a dialog that covers the plot and sends nothing until Set, so the ramp couldn't preview.
 
 [undo-redo-versions]: https://github.com/runsascoded/undo-redo-versions
+[EyeDropper API]: https://developer.mozilla.org/en-US/docs/Web/API/EyeDropper_API

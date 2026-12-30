@@ -12,6 +12,10 @@
       "types": "./dist/core.d.ts",
       "import": "./dist/core.js"
     },
+    "./picker": {
+      "types": "./dist/ColorPicker.d.ts",
+      "import": "./dist/ColorPicker.js"
+    },
     "./style.css": "./src/style.css"
   },
   "files": [

@@ -1,5 +1,5 @@
 import {
-  useEffect, useRef, useState,
+  Suspense, lazy, useEffect, useId, useRef, useState,
   type ComponentType, type KeyboardEvent, type MouseEvent, type PointerEvent, type ReactElement, type ReactNode,
 } from 'react'
 
@@ -9,6 +9,12 @@ import {
 } from './core.js'
 
 const { floor, log10, max, min, round } = Math
+
+// The color picker loads when it's first wanted (a pointer over its button, or focus on it), so a page that only shows a
+// ramp doesn't fetch it
+const loadPicker = () => import('./ColorPicker.js')
+const ColorPicker = lazy(() => loadPicker().then(m => ({ default: m.ColorPicker })))
+const prefetch = () => { void loadPicker() }
 
 /** A tooltip component's props, as `tk-tooltip`'s `Tooltip` takes them (and `tk-toggle`'s `Tip`). */
 export interface TipProps {
@@ -67,6 +73,8 @@ export interface GradientEditorProps {
   /** Colors the ramp should stand out from: a mark (or, without marks, a stop) whose color is below a ratio gets a
    *  warning */
   floor?: readonly Floor[] | undefined
+  /** Colors the color picker offers after the ramp's own (its other stops') */
+  swatches?: readonly string[] | undefined
   /** A tooltip component, e.g. `tk-tooltip`'s `Tooltip`: without it, `title`s */
   Tip?: ComponentType<TipProps> | undefined
   /** The bar's name, for screen readers: "Color ramp" by default */
@@ -147,8 +155,8 @@ function NumberField({ value, onValue, step, domain: [lo, hi], label, onStart, o
  */
 export function GradientEditor({
   value, onChange, presets: sitePresets, dark = true, domain = [0, 1], scale = 'linear', onScale, spaces = false,
-  reverse = false, initial, marks, format, step: given, floor: floors = [], Tip, label = 'Color ramp', onGesture, undo,
-  className,
+  reverse = false, initial, marks, format, step: given, floor: floors = [], swatches = [], Tip, label = 'Color ramp',
+  onGesture, undo, className,
 }: GradientEditorProps): ReactElement {
   const along = { domain, scale }
   const [lo, hi] = domain
@@ -163,7 +171,9 @@ export function GradientEditor({
   const root = useRef<HTMLDivElement>(null)
   const bar = useRef<HTMLDivElement>(null)
   const handles = useRef<(HTMLElement | null)[]>([])
-  const color = useRef<HTMLInputElement>(null)
+  const swatch = useRef<HTMLButtonElement>(null)
+  const [picker, setPicker] = useState(false)
+  const pickerId = useId()
   const dragging = useRef<number | null>(null)
   // The stops as of the last edit, and whether they're still a preset's: pointer moves can come faster than renders,
   // and the next must see the last's result
@@ -177,6 +187,9 @@ export function GradientEditor({
     refocus.current = null
   })
   const current = selected !== null && selected < stops.length ? selected : null
+  // The picker edits whichever stop is selected; with none (a preset chosen), it closes rather than reopening with the
+  // next
+  if (current === null && picker) setPicker(false)
 
   // Gestures: at most one is open, and its `'start'` and `'end'` always pair, even through an unmount
   const gesture = useRef<Gesture | null>(null)
@@ -213,20 +226,6 @@ export function GradientEditor({
       report.current?.('end')
     }
   }, [])
-  // The color picker's gesture ends with the native `change` (React's `onChange` is `input`)
-  const picking = current !== null
-  useEffect(() => {
-    const el = color.current
-    if (!el) return
-    const end = () => {
-      if (gesture.current !== 'color') return
-      gesture.current = null
-      report.current?.('end')
-    }
-    el.addEventListener('change', end)
-    return () => el.removeEventListener('change', end)
-  }, [picking])
-
   // After an undo or redo: the selected stop stays selected if its index is still there, and focus stays in the editor
   const restore = useRef(false)
   useEffect(() => {
@@ -248,7 +247,7 @@ export function GradientEditor({
     if (!undo || e.altKey || !(e.metaKey || e.ctrlKey)) return
     // A text field keeps its own undo
     const t = e.target as HTMLElement
-    if (t.tagName === 'INPUT' && (t as HTMLInputElement).type !== 'color') return
+    if (t.tagName === 'INPUT') return
     const k = e.key.toLowerCase()
     const redo = (k === 'z' && e.shiftKey) || (k === 'y' && e.ctrlKey && !e.shiftKey)
     if (k !== 'z' && !redo) return
@@ -314,6 +313,7 @@ export function GradientEditor({
     finish()
     const { base, at } = own()
     if (base.length <= 2) return
+    setPicker(false)
     const j = at(i)
     change({ ...g, stops: base.filter((_, k) => k !== j) })
     const next = min(j, base.length - 2)
@@ -577,17 +577,21 @@ export function GradientEditor({
 
       {stop && current !== null && (
         <div className="tk-gr-stop">
-          <input
-            ref={color}
-            type="color"
-            aria-label="Stop color"
-            value={normalHex(stop[1])}
-            onChange={e => {
-              begin('color')
-              put(current, ([v]) => [v, e.target.value])
-            }}
-            onBlur={() => finish('color')}
-          />
+          {tip(picker ? 'Close the color picker' : 'Pick a color', (
+            <button
+              ref={swatch}
+              type="button"
+              className="tk-gr-swatch"
+              aria-label={`Stop color, ${normalHex(stop[1])}`}
+              aria-expanded={picker}
+              aria-controls={pickerId}
+              {...Tip ? {} : { title: picker ? 'Close the color picker' : 'Pick a color' }}
+              style={{ background: normalHex(stop[1]) }}
+              onPointerEnter={prefetch}
+              onFocus={prefetch}
+              onClick={() => setPicker(p => !p)}
+            />
+          ))}
           <NumberField
             label="Stop value"
             value={stop[0]}
@@ -609,6 +613,24 @@ export function GradientEditor({
             >×</button>
           ))}
         </div>
+      )}
+
+      {picker && stop && current !== null && (
+        <Suspense fallback={null}>
+          <ColorPicker
+            id={pickerId}
+            label="Stop color"
+            value={normalHex(stop[1])}
+            onChange={hex => put(current, ([v]) => [v, hex])}
+            onGesture={phase => phase === 'start' ? begin('color') : finish('color')}
+            swatches={[...stops.filter((_, k) => k !== current).map(([, c]) => c), ...swatches]}
+            Tip={Tip}
+            onClose={() => {
+              setPicker(false)
+              swatch.current?.focus()
+            }}
+          />
+        </Suspense>
       )}
     </div>
   )

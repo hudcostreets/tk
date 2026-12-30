@@ -1,7 +1,12 @@
 import { jsx as _jsx, jsxs as _jsxs } from "react/jsx-runtime";
-import { useEffect, useRef, useState, } from 'react';
+import { Suspense, lazy, useEffect, useId, useRef, useState, } from 'react';
 import { PRESETS, SCALES, SPACES, colorAt, contrast, cssGradient, normalHex, position, presetOf, resolve, reversed, sameRamp, sorted, valueAt, } from './core.js';
 const { floor, log10, max, min, round } = Math;
+// The color picker loads when it's first wanted (a pointer over its button, or focus on it), so a page that only shows a
+// ramp doesn't fetch it
+const loadPicker = () => import('./ColorPicker.js');
+const ColorPicker = lazy(() => loadPicker().then(m => ({ default: m.ColorPicker })));
+const prefetch = () => { void loadPicker(); };
 const MOVES = new Set(['ArrowLeft', 'ArrowDown', 'ArrowRight', 'ArrowUp', 'Home', 'End']);
 const mac = () => typeof navigator !== 'undefined' && /Mac|iPhone|iPad|iPod/.test(navigator.platform);
 const pct = (p) => `${+(p * 100).toFixed(3)}%`;
@@ -45,7 +50,7 @@ function NumberField({ value, onValue, step, domain: [lo, hi], label, onStart, o
  * mouse or touch, and move by arrow keys; a click or tap on the bar adds a stop in the color already there. The site
  * turns on a select of presets, a reverse button, a select of spaces, a select of scales, and a reset.
  */
-export function GradientEditor({ value, onChange, presets: sitePresets, dark = true, domain = [0, 1], scale = 'linear', onScale, spaces = false, reverse = false, initial, marks, format, step: given, floor: floors = [], Tip, label = 'Color ramp', onGesture, undo, className, }) {
+export function GradientEditor({ value, onChange, presets: sitePresets, dark = true, domain = [0, 1], scale = 'linear', onScale, spaces = false, reverse = false, initial, marks, format, step: given, floor: floors = [], swatches = [], Tip, label = 'Color ramp', onGesture, undo, className, }) {
     const along = { domain, scale };
     const [lo, hi] = domain;
     const step = given ?? 10 ** floor(log10((hi - lo) / 1000 || 1));
@@ -58,7 +63,9 @@ export function GradientEditor({ value, onChange, presets: sitePresets, dark = t
     const root = useRef(null);
     const bar = useRef(null);
     const handles = useRef([]);
-    const color = useRef(null);
+    const swatch = useRef(null);
+    const [picker, setPicker] = useState(false);
+    const pickerId = useId();
     const dragging = useRef(null);
     // The stops as of the last edit, and whether they're still a preset's: pointer moves can come faster than renders,
     // and the next must see the last's result
@@ -73,6 +80,10 @@ export function GradientEditor({ value, onChange, presets: sitePresets, dark = t
         refocus.current = null;
     });
     const current = selected !== null && selected < stops.length ? selected : null;
+    // The picker edits whichever stop is selected; with none (a preset chosen), it closes rather than reopening with the
+    // next
+    if (current === null && picker)
+        setPicker(false);
     // Gestures: at most one is open, and its `'start'` and `'end'` always pair, even through an unmount
     const gesture = useRef(null);
     const report = useRef(onGesture);
@@ -111,21 +122,6 @@ export function GradientEditor({ value, onChange, presets: sitePresets, dark = t
             report.current?.('end');
         }
     }, []);
-    // The color picker's gesture ends with the native `change` (React's `onChange` is `input`)
-    const picking = current !== null;
-    useEffect(() => {
-        const el = color.current;
-        if (!el)
-            return;
-        const end = () => {
-            if (gesture.current !== 'color')
-                return;
-            gesture.current = null;
-            report.current?.('end');
-        };
-        el.addEventListener('change', end);
-        return () => el.removeEventListener('change', end);
-    }, [picking]);
     // After an undo or redo: the selected stop stays selected if its index is still there, and focus stays in the editor
     const restore = useRef(false);
     useEffect(() => {
@@ -152,7 +148,7 @@ export function GradientEditor({ value, onChange, presets: sitePresets, dark = t
             return;
         // A text field keeps its own undo
         const t = e.target;
-        if (t.tagName === 'INPUT' && t.type !== 'color')
+        if (t.tagName === 'INPUT')
             return;
         const k = e.key.toLowerCase();
         const redo = (k === 'z' && e.shiftKey) || (k === 'y' && e.ctrlKey && !e.shiftKey);
@@ -221,6 +217,7 @@ export function GradientEditor({ value, onChange, presets: sitePresets, dark = t
         const { base, at } = own();
         if (base.length <= 2)
             return;
+        setPicker(false);
         const j = at(i);
         change({ ...g, stops: base.filter((_, k) => k !== j) });
         const next = min(j, base.length - 2);
@@ -374,9 +371,9 @@ export function GradientEditor({ value, onChange, presets: sitePresets, dark = t
                     const text = warning(run);
                     const at = p1 <= 0 ? 'start' : p0 >= 1 ? 'end' : undefined;
                     return (_jsx("span", { className: "tk-gr-warn-run", ...at ? { 'data-end': at } : {}, style: { left: pct(p0), width: pct(p1 - p0) }, children: tip(text, _jsx("span", { className: "tk-gr-warn", role: "img", "aria-label": text, ...Tip ? {} : { title: text }, children: "\u26A0" })) }, k));
-                }) })), !marks?.length && (_jsxs("div", { className: "tk-gr-ends", children: [_jsx("span", { children: fmt(lo) }), _jsx("span", { children: fmt(hi) })] })), stop && current !== null && (_jsxs("div", { className: "tk-gr-stop", children: [_jsx("input", { ref: color, type: "color", "aria-label": "Stop color", value: normalHex(stop[1]), onChange: e => {
-                            begin('color');
-                            put(current, ([v]) => [v, e.target.value]);
-                        }, onBlur: () => finish('color') }), _jsx(NumberField, { label: "Stop value", value: stop[0], onValue: v => put(current, ([, c]) => [snap(v), c]), step: step, domain: domain, onStart: () => begin('number'), onEnd: () => finish('number') }), format && format(stop[0]) !== String(stop[0]) && _jsx("span", { className: "tk-gr-stop-value", children: format(stop[0]) }), tip('Remove this stop', (_jsx("button", { type: "button", className: "tk-gr-control", "aria-label": "Remove this stop", ...Tip ? {} : { title: 'Remove this stop' }, disabled: stops.length <= 2, onClick: () => remove(current), children: "\u00D7" })))] }))] }));
+                }) })), !marks?.length && (_jsxs("div", { className: "tk-gr-ends", children: [_jsx("span", { children: fmt(lo) }), _jsx("span", { children: fmt(hi) })] })), stop && current !== null && (_jsxs("div", { className: "tk-gr-stop", children: [tip(picker ? 'Close the color picker' : 'Pick a color', (_jsx("button", { ref: swatch, type: "button", className: "tk-gr-swatch", "aria-label": `Stop color, ${normalHex(stop[1])}`, "aria-expanded": picker, "aria-controls": pickerId, ...Tip ? {} : { title: picker ? 'Close the color picker' : 'Pick a color' }, style: { background: normalHex(stop[1]) }, onPointerEnter: prefetch, onFocus: prefetch, onClick: () => setPicker(p => !p) }))), _jsx(NumberField, { label: "Stop value", value: stop[0], onValue: v => put(current, ([, c]) => [snap(v), c]), step: step, domain: domain, onStart: () => begin('number'), onEnd: () => finish('number') }), format && format(stop[0]) !== String(stop[0]) && _jsx("span", { className: "tk-gr-stop-value", children: format(stop[0]) }), tip('Remove this stop', (_jsx("button", { type: "button", className: "tk-gr-control", "aria-label": "Remove this stop", ...Tip ? {} : { title: 'Remove this stop' }, disabled: stops.length <= 2, onClick: () => remove(current), children: "\u00D7" })))] })), picker && stop && current !== null && (_jsx(Suspense, { fallback: null, children: _jsx(ColorPicker, { id: pickerId, label: "Stop color", value: normalHex(stop[1]), onChange: hex => put(current, ([v]) => [v, hex]), onGesture: phase => phase === 'start' ? begin('color') : finish('color'), swatches: [...stops.filter((_, k) => k !== current).map(([, c]) => c), ...swatches], Tip: Tip, onClose: () => {
+                        setPicker(false);
+                        swatch.current?.focus();
+                    } }) }))] }));
 }
 //# sourceMappingURL=GradientEditor.js.map

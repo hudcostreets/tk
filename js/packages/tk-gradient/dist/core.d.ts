@@ -2,6 +2,9 @@
  * `tk-gradient`'s core: color ramps, their colors at any value, presets, contrast, and a URL codec. No DOM and no
  * React, so a Worker can draw a card in the same colors as the page.
  */
+import { type RGB } from './color.js';
+export { isHex, normalHex, parseHex, toHex, type RGB } from './color.js';
+export { fromOklch, maxChroma, oklch, type LCH } from './oklch.js';
 export { PRESETS } from './presets.js';
 /** A stop: a value, in the domain's units (`[0, 1]` unless a site passes a domain), and a hex color. A Plotly
  *  colorscale is a list of these, so pltly's `INFERNO` is `{ stops: INFERNO }`. */
@@ -30,13 +33,6 @@ export interface Along {
 export declare function position(v: number, along?: Along): number;
 /** The value at `p` along the bar (0 to 1): `position`'s inverse. The ends are the domain's own, without float noise. */
 export declare function valueAt(p: number, { domain: [lo, hi], scale }?: Along): number;
-export type RGB = [number, number, number];
-/** `#rgb` or `#rrggbb` (the `#` optional, any case) as 0–255 channels. */
-export declare function parseHex(hex: string): RGB;
-/** 0–255 channels as `#rrggbb`, rounded and clipped. */
-export declare function toHex([r, g, b]: readonly number[]): string;
-/** `hex` as `#rrggbb`, lowercase. */
-export declare const normalHex: (hex: string) => string;
 /** The color `t` of the way from `a` to `b`, mixed in `space`. */
 export declare function mix(a: string, b: string, t: number, space?: Space): string;
 /** The stops in order of value. */

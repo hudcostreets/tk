@@ -53,6 +53,8 @@ export interface GradientEditorProps {
     /** Colors the ramp should stand out from: a mark (or, without marks, a stop) whose color is below a ratio gets a
      *  warning */
     floor?: readonly Floor[] | undefined;
+    /** Colors the color picker offers after the ramp's own (its other stops') */
+    swatches?: readonly string[] | undefined;
     /** A tooltip component, e.g. `tk-tooltip`'s `Tooltip`: without it, `title`s */
     Tip?: ComponentType<TipProps> | undefined;
     /** The bar's name, for screen readers: "Color ramp" by default */
@@ -69,5 +71,5 @@ export interface GradientEditorProps {
  * mouse or touch, and move by arrow keys; a click or tap on the bar adds a stop in the color already there. The site
  * turns on a select of presets, a reverse button, a select of spaces, a select of scales, and a reset.
  */
-export declare function GradientEditor({ value, onChange, presets: sitePresets, dark, domain, scale, onScale, spaces, reverse, initial, marks, format, step: given, floor: floors, Tip, label, onGesture, undo, className, }: GradientEditorProps): ReactElement;
+export declare function GradientEditor({ value, onChange, presets: sitePresets, dark, domain, scale, onScale, spaces, reverse, initial, marks, format, step: given, floor: floors, swatches, Tip, label, onGesture, undo, className, }: GradientEditorProps): ReactElement;
 //# sourceMappingURL=GradientEditor.d.ts.map
