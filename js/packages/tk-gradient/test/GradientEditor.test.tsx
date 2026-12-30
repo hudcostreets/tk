@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { act, cleanup, createEvent, fireEvent, render, screen } from '@testing-library/react'
+import { act, cleanup, createEvent, fireEvent, render, screen, within } from '@testing-library/react'
 import { userEvent } from '@testing-library/user-event'
 import { useState, type ReactNode } from 'react'
 import { useUndoable } from 'undo-redo-versions/react'
@@ -46,9 +46,19 @@ function WithHook({ start, ...props }: Omit<GradientEditorProps, 'value' | 'onCh
 }
 
 /** Each handle's value and color, from its ARIA attributes, as the editor shows them */
-const stops = () => screen.getAllByRole('slider').map(h => [+h.getAttribute('aria-valuenow')!, h.getAttribute('aria-label')!.split(', ')[1]])
+const stops = () => handles().map(h => [+h.getAttribute('aria-valuenow')!, h.getAttribute('aria-label')!.split(', ')[1]])
 const focused = () => document.activeElement?.getAttribute('aria-valuenow')
 const bar = () => screen.getByRole('group', { name: 'Color ramp' })
+/** The stops' handles (the color picker's sliders are sliders too) */
+const handles = () => within(bar()).getAllByRole('slider')
+/** The selected stop's color: opens its picker, if it's closed, and types `hex` into the hex field, then Enter */
+async function typeColor(hex: string) {
+  if (!screen.queryByRole('group', { name: 'Stop color' })) fireEvent.click(screen.getByRole('button', { name: /^Stop color/ }))
+  const field = await screen.findByLabelText('Hex')
+  act(() => field.focus())
+  fireEvent.change(field, { target: { value: hex } })
+  fireEvent.keyDown(field, { key: 'Enter' })
+}
 
 beforeEach(() => {
   changes = []
@@ -66,7 +76,7 @@ afterEach(() => {
 describe('GradientEditor', () => {
   it('shows a handle per stop, where it falls along the bar', () => {
     render(<Harness start={THREE} domain={[0, 1]} scale="sqrt" />)
-    expect([stops(), screen.getAllByRole('slider').map(h => h.style.left)]).toEqual([
+    expect([stops(), handles().map(h => h.style.left)]).toEqual([
       [[0, '#000000'], [0.5, '#ff0000'], [1, '#ffffff']],
       ['0%', '70.711%', '100%'],
     ])
@@ -74,12 +84,12 @@ describe('GradientEditor', () => {
 
   it('drags a handle by pointer, and selects it', () => {
     render(<Harness start={THREE} />)
-    const handle = screen.getAllByRole('slider')[1]!
+    const handle = handles()[1]!
     fireEvent.pointerDown(handle, { pointerId: 1, clientX: 200 })
     fireEvent.pointerMove(handle, { pointerId: 1, clientX: 250 })
     fireEvent.pointerUp(handle, { pointerId: 1, clientX: 250 })
     fireEvent.pointerMove(handle, { pointerId: 1, clientX: 120 })
-    expect([stops(), screen.getAllByRole('slider').map(h => h.hasAttribute('data-selected')), changes.length]).toEqual([
+    expect([stops(), handles().map(h => h.hasAttribute('data-selected')), changes.length]).toEqual([
       [[0, '#000000'], [0.75, '#ff0000'], [1, '#ffffff']],
       [false, true, false],
       1,
@@ -88,7 +98,7 @@ describe('GradientEditor', () => {
 
   it('keeps dragging the same stop past a neighbor, and focus follows it', () => {
     render(<Harness start={THREE} />)
-    const handle = screen.getAllByRole('slider')[0]!
+    const handle = handles()[0]!
     act(() => handle.focus())
     fireEvent.pointerDown(handle, { pointerId: 1, clientX: 100 })
     fireEvent.pointerMove(handle, { pointerId: 1, clientX: 260 })
@@ -99,7 +109,7 @@ describe('GradientEditor', () => {
 
   it('drags the same stop when moves come faster than renders', () => {
     render(<Harness start={THREE} />)
-    const handle = screen.getAllByRole('slider')[0]!
+    const handle = handles()[0]!
     fireEvent.pointerDown(handle, { pointerId: 1, clientX: 100 })
     // Two moves before React renders: past the red stop, then on
     act(() => {
@@ -112,16 +122,16 @@ describe('GradientEditor', () => {
   it('adds a stop where the bar is clicked, in the color already there, and focuses it', async () => {
     render(<Harness start={BW} />)
     await userEvent.setup().pointer({ target: bar(), coords: { clientX: 150 }, keys: '[MouseLeft]' })
-    expect([stops(), focused(), (screen.getByLabelText('Stop color') as HTMLInputElement).value]).toEqual([
+    expect([stops(), focused(), screen.getByRole('button', { name: /^Stop color/ }).getAttribute('aria-label')]).toEqual([
       [[0, '#000000'], [0.25, '#404040'], [1, '#ffffff']],
       '0.25',
-      '#404040',
+      'Stop color, #404040',
     ])
   })
 
   it('adds no stop on a click on a handle', async () => {
     render(<Harness start={BW} />)
-    await userEvent.setup().click(screen.getAllByRole('slider')[0]!)
+    await userEvent.setup().click(handles()[0]!)
     expect([stops(), changes]).toEqual([[[0, '#000000'], [1, '#ffffff']], []])
   })
 
@@ -135,7 +145,7 @@ describe('GradientEditor', () => {
   it('moves a focused stop by keys, past a neighbor, and focus follows it', async () => {
     const user = userEvent.setup()
     render(<Harness start={{ stops: [[0, '#000000'], [0.5, '#ff0000'], [0.55, '#00ff00'], [1, '#ffffff']], space: 'rgb' }} />)
-    await user.click(screen.getAllByRole('slider')[1]!)
+    await user.click(handles()[1]!)
     await user.keyboard('{ArrowRight}')
     const once = [stops(), focused()]
     await user.keyboard('{Shift>}{ArrowRight}{/Shift}')
@@ -151,7 +161,7 @@ describe('GradientEditor', () => {
   it('moves a stop at least a step per key, where 1% of the bar is less', async () => {
     const user = userEvent.setup()
     render(<Harness start="greys" domain={[2011, 2026]} step={1} />)
-    await user.click(screen.getAllByRole('slider')[0]!)
+    await user.click(handles()[0]!)
     await user.keyboard('{ArrowRight}{ArrowRight}')
     const right = stops().map(([v]) => v)
     await user.keyboard('{ArrowLeft}')
@@ -165,7 +175,7 @@ describe('GradientEditor', () => {
     window.addEventListener('keydown', listen)
     try {
       render(<Harness start={{ stops: [[0, '#000000'], [0.3, '#ff0000'], [0.6, '#00ff00'], [1, '#ffffff']] }} />)
-      await user.click(screen.getAllByRole('slider')[1]!)
+      await user.click(handles()[1]!)
       await user.keyboard('{ArrowRight}{ArrowUp}{ArrowLeft}{ArrowDown}{Shift>}{ArrowRight}{/Shift}{Home}{End}{Delete}{Backspace}x')
       expect([stops().length, reached]).toEqual([2, ['Shift', 'x']])
     } finally {
@@ -176,7 +186,7 @@ describe('GradientEditor', () => {
   it('Delete removes the focused stop and focuses the next; never below 2 stops', async () => {
     const user = userEvent.setup()
     render(<Harness start={THREE} />)
-    await user.click(screen.getAllByRole('slider')[1]!)
+    await user.click(handles()[1]!)
     await user.keyboard('{Delete}')
     const once = [stops(), focused()]
     await user.keyboard('{Backspace}')
@@ -190,8 +200,8 @@ describe('GradientEditor', () => {
   it('edits the selected stop\'s color and value, keeping focus as it passes a neighbor', async () => {
     const user = userEvent.setup()
     render(<Harness start={{ stops: [[0, '#000000'], [50, '#ff0000'], [60, '#00ff00'], [100, '#ffffff']], space: 'rgb' }} domain={[0, 100]} format={v => `$${v}`} />)
-    await user.click(screen.getAllByRole('slider')[1]!)
-    fireEvent.input(screen.getByLabelText('Stop color'), { target: { value: '#0000ff' } })
+    await user.click(handles()[1]!)
+    await typeColor('#0000ff')
     // Cleared, then typed: what a browser's input events carry
     const value = screen.getByLabelText('Stop value')
     act(() => value.focus())
@@ -211,7 +221,7 @@ describe('GradientEditor', () => {
     await user.click(screen.getByRole('button', { name: 'Reverse' }))
     await user.selectOptions(select, 'greys')
     await user.click(screen.getByRole('button', { name: 'Reverse' }))
-    await user.click(screen.getAllByRole('slider')[0]!)
+    await user.click(handles()[0]!)
     await user.keyboard('{ArrowRight}')
     await user.click(screen.getByRole('button', { name: 'Reverse' }))
     expect([shown, changes, select.value]).toEqual([
@@ -228,8 +238,8 @@ describe('GradientEditor', () => {
   it('keeps the selected stop selected through a reverse, and selects none after picking a preset', async () => {
     const user = userEvent.setup()
     render(<Harness start="viridis" presets={PRESETS} reverse />)
-    const selected = () => screen.getAllByRole('slider').flatMap((h, i) => h.hasAttribute('data-selected') ? [i] : [])
-    await user.click(screen.getAllByRole('slider')[1]!)
+    const selected = () => handles().flatMap((h, i) => h.hasAttribute('data-selected') ? [i] : [])
+    await user.click(handles()[1]!)
     const before = selected()
     await user.click(screen.getByRole('button', { name: 'Reverse' }))
     const after = selected()
@@ -312,7 +322,7 @@ describe('GradientEditor', () => {
 describe('gestures', () => {
   it('a drag is one gesture, however many moves; a click on a handle is one with no change', () => {
     render(<Harness start={THREE} gestures />)
-    const handle = screen.getAllByRole('slider')[1]!
+    const handle = handles()[1]!
     fireEvent.pointerDown(handle, { pointerId: 1, clientX: 200 })
     fireEvent.pointerUp(handle, { pointerId: 1, clientX: 200 })
     const click = [...events]
@@ -329,7 +339,7 @@ describe('gestures', () => {
 
   it('a held key is one gesture, to its release; two presses are two', async () => {
     render(<Harness start={THREE} gestures />)
-    act(() => screen.getAllByRole('slider')[1]!.focus())
+    act(() => handles()[1]!.focus())
     const at = () => document.activeElement!
     fireEvent.keyDown(at(), { key: 'ArrowRight' })
     fireEvent.keyDown(at(), { key: 'ArrowRight', repeat: true })
@@ -346,7 +356,7 @@ describe('gestures', () => {
 
   it('a held key stays one gesture as its stop passes a neighbor, and focus moves with it', () => {
     render(<Harness start={{ stops: [[0, '#000000'], [0.5, '#ff0000'], [0.52, '#00ff00'], [1, '#ffffff']], space: 'rgb' }} gestures />)
-    act(() => screen.getAllByRole('slider')[1]!.focus())
+    act(() => handles()[1]!.focus())
     const at = () => document.activeElement!
     fireEvent.keyDown(at(), { key: 'ArrowRight', shiftKey: true })
     fireEvent.keyDown(at(), { key: 'ArrowRight', shiftKey: true, repeat: true })
@@ -358,13 +368,14 @@ describe('gestures', () => {
     ])
   })
 
-  it('the color picker is one gesture, from its first input to its `change`', () => {
+  it('typing in the picker\'s hex field is one gesture, from focus to Enter', async () => {
     render(<Harness start={THREE} gestures />)
-    act(() => screen.getAllByRole('slider')[1]!.focus())
-    const input = screen.getByLabelText('Stop color')
-    fireEvent.input(input, { target: { value: '#0000ff' } })
-    fireEvent.input(input, { target: { value: '#00ff00' } })
-    fireEvent.change(input, { target: { value: '#00ff00' } })
+    act(() => handles()[1]!.focus())
+    fireEvent.click(screen.getByRole('button', { name: /^Stop color/ }))
+    const field = await screen.findByLabelText('Hex')
+    act(() => field.focus())
+    for (const typed of ['#00f', '#0000ff', '#00ff00']) fireEvent.change(field, { target: { value: typed } })
+    fireEvent.keyDown(field, { key: 'Enter' })
     expect([events, stops()]).toEqual([
       ['start', 'change', 'change', 'end'],
       [[0, '#000000'], [0.5, '#00ff00'], [1, '#ffffff']],
@@ -373,7 +384,7 @@ describe('gestures', () => {
 
   it('typing a value is one gesture, from focus to blur or Enter', () => {
     render(<Harness start={{ stops: [[2011, '#000000'], [2026, '#ffffff']], space: 'rgb' }} domain={[2011, 2026]} step={1} gestures />)
-    act(() => screen.getAllByRole('slider')[0]!.focus())
+    act(() => handles()[0]!.focus())
     const value = screen.getByLabelText('Stop value')
     act(() => value.focus())
     // Clamped to the domain on the way, 2, 20 and 201 leave the stop at 2011
@@ -400,7 +411,7 @@ describe('gestures', () => {
 
   it('an unmount mid-drag ends the gesture, and the drag', () => {
     const { unmount } = render(<Harness start={THREE} gestures />)
-    const handle = screen.getAllByRole('slider')[1]!
+    const handle = handles()[1]!
     fireEvent.pointerDown(handle, { pointerId: 1, clientX: 200 })
     fireEvent.pointerMove(handle, { pointerId: 1, clientX: 250 })
     unmount()
@@ -411,9 +422,12 @@ describe('gestures', () => {
 
   it('a gesture still open ends before the next edit', async () => {
     render(<Harness start={THREE} gestures />)
-    act(() => screen.getAllByRole('slider')[1]!.focus())
-    // The picker hasn't sent `change` (it's still open) when "+" is clicked
-    fireEvent.input(screen.getByLabelText('Stop color'), { target: { value: '#0000ff' } })
+    act(() => handles()[1]!.focus())
+    // Still typing in the hex field (no Enter) when "+" is clicked
+    fireEvent.click(screen.getByRole('button', { name: /^Stop color/ }))
+    const field = await screen.findByLabelText('Hex')
+    act(() => field.focus())
+    fireEvent.change(field, { target: { value: '#0000ff' } })
     await userEvent.setup().click(screen.getByRole('button', { name: 'Add a stop' }))
     expect(events).toEqual(['start', 'change', 'end', 'start', 'change', 'end'])
   })
@@ -439,11 +453,9 @@ describe('undo', () => {
 
   it('with undo-redo-versions: a color picked, then "+" at once, are two steps', async () => {
     render(<WithHook start={THREE} />)
-    act(() => screen.getAllByRole('slider')[1]!.focus())
-    const color = screen.getByLabelText('Stop color')
-    fireEvent.input(color, { target: { value: '#0000ff' } })
-    // The picker closes, and the click that closed it lands on "+" within the hook's 50 ms grace
-    fireEvent(color, new Event('change', { bubbles: true }))
+    act(() => handles()[1]!.focus())
+    // Typed and entered, and "+" clicked within the hook's 50 ms grace
+    await typeColor('#0000ff')
     await userEvent.setup().click(screen.getByRole('button', { name: 'Add a stop' }))
     const added = stops()
     await userEvent.setup().click(screen.getByRole('button', { name: /^Undo/ }))
@@ -475,7 +487,7 @@ describe('undo', () => {
     try {
       const undo: Undo = { undo: () => calls.push('undo'), redo: () => calls.push('redo'), canUndo: true, canRedo: true }
       render(<GradientEditor value={THREE} onChange={() => {}} undo={undo} />)
-      await user.click(screen.getAllByRole('slider')[1]!)
+      await user.click(handles()[1]!)
       await user.keyboard('{Meta>}z{/Meta}{Meta>}{Shift>}Z{/Shift}{/Meta}{Control>}y{/Control}')
       const onHandle = [...calls]
       await user.click(screen.getByLabelText('Stop value'))
@@ -488,7 +500,7 @@ describe('undo', () => {
 
   it('without `undo`, no buttons, and ⌘Z goes on to the page', () => {
     render(<Harness start={THREE} />)
-    const handle = screen.getAllByRole('slider')[1]!
+    const handle = handles()[1]!
     act(() => handle.focus())
     const e = createEvent.keyDown(handle, { key: 'z', metaKey: true })
     fireEvent(handle, e)
@@ -513,7 +525,7 @@ describe('undo', () => {
   it('after an undo, the selected stop stays selected, and focus stays on its handle', async () => {
     const user = userEvent.setup()
     render(<Undoable start={THREE} />)
-    await user.click(screen.getAllByRole('slider')[1]!)
+    await user.click(handles()[1]!)
     await user.keyboard('{ArrowRight}{ArrowRight}{Meta>}z{/Meta}')
     const once = [stops(), focused()]
     await user.keyboard('{Meta>}{Shift>}z{/Shift}{/Meta}')
@@ -537,11 +549,11 @@ describe('undo', () => {
 })
 
 describe('snapping', () => {
-  it('an edit to a preset puts its stops on the step grid, in its colors there', () => {
+  it('an edit to a preset puts its stops on the step grid, in its colors there', async () => {
     render(<Harness start="viridis" domain={[2012, 2026]} step={1} />)
     // At 2013.4
-    act(() => screen.getAllByRole('slider')[1]!.focus())
-    fireEvent.input(screen.getByLabelText('Stop color'), { target: { value: '#ff0000' } })
+    act(() => handles()[1]!.focus())
+    await typeColor('#ff0000')
     expect(changes).toEqual([{
       stops: [
         [2012, '#440154'], [2013, '#ff0000'], [2015, '#404888'], [2016, '#375b8c'], [2018, '#287f8e'], [2019, '#21918c'],
@@ -550,12 +562,12 @@ describe('snapping', () => {
     }])
   })
 
-  it('two of a preset\'s stops on one value become one, and the edited one is the one kept', () => {
+  it('two of a preset\'s stops on one value become one, and the edited one is the one kept', async () => {
     render(<Harness start="viridis" domain={[2012, 2015]} step={1} />)
     // At 2012.3: on the grid, the same as the first
-    act(() => screen.getAllByRole('slider')[1]!.focus())
-    fireEvent.input(screen.getByLabelText('Stop color'), { target: { value: '#ff0000' } })
-    const selected = screen.getAllByRole('slider').flatMap((h, i) => h.hasAttribute('data-selected') ? [i] : [])
+    act(() => handles()[1]!.focus())
+    await typeColor('#ff0000')
+    const selected = handles().flatMap((h, i) => h.hasAttribute('data-selected') ? [i] : [])
     expect([changes, selected]).toEqual([
       [{ stops: [[2012, '#ff0000'], [2013, '#32678d'], [2014, '#3ab778'], [2015, '#fde725']] }],
       [0],
@@ -565,14 +577,14 @@ describe('snapping', () => {
   it('a drag continues on its stop as a preset\'s stops land on the grid, and its handle goes', () => {
     render(<Harness start="viridis" domain={[2012, 2018]} step={1} gestures />)
     // The 10th of 11, at 2017.4: on the grid it's the 6th of 7, at 2017
-    const handle = screen.getAllByRole('slider')[9]!
+    const handle = handles()[9]!
     fireEvent.pointerDown(handle, { pointerId: 1, clientX: 280 })
     fireEvent.pointerMove(handle, { pointerId: 1, clientX: 234 })
     const gone = handle.isConnected
     // Its handle is gone, so moves reach the page from what's under the pointer
     fireEvent.pointerMove(bar(), { pointerId: 1, clientX: 200 })
     fireEvent.pointerUp(bar(), { pointerId: 1, clientX: 200 })
-    expect([gone, events, stops(), screen.getAllByRole('slider').flatMap((h, i) => h.hasAttribute('data-selected') ? [i] : [])]).toEqual([
+    expect([gone, events, stops(), handles().flatMap((h, i) => h.hasAttribute('data-selected') ? [i] : [])]).toEqual([
       false,
       ['start', 'change', 'change', 'end'],
       [[2012, '#440154'], [2013, '#443a81'], [2014, '#32678d'], [2015, '#21918c'], [2015, '#92d647'], [2016, '#3ab778'], [2018, '#fde725']],

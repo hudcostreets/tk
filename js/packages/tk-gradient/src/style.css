@@ -129,13 +129,121 @@
   align-items: center;
   gap: var(--tk-gr-gap, 0.5em);
 }
-.tk-gr-stop input[type="color"] {
-  width: 2.2em;
-  height: 1.6em;
+/* The selected stop's color, a button that opens the picker */
+.tk-gr-swatch {
+  width: var(--tk-gr-swatch-width, 2.2em);
+  height: var(--tk-gr-swatch-height, 1.6em);
+  margin: 0;
   padding: 0;
-  border: none;
-  background: none;
+  border: 1px solid var(--tk-gr-border, color-mix(in srgb, currentColor 25%, transparent));
+  border-radius: var(--tk-gr-radius, 4px);
   cursor: pointer;
+}
+.tk-gr-swatch[aria-expanded="true"] {
+  outline: 2px solid var(--tk-gr-selected, Highlight);
+  outline-offset: 1px;
+}
+.tk-gr-swatch:focus-visible {
+  outline: 2px solid var(--tk-gr-control-focus, var(--tk-tg-focus, currentColor));
+  outline-offset: 2px;
+}
+/* The color picker: three sliders, then the hex field, eyedropper and swatches */
+.tk-gr-picker {
+  display: flex;
+  flex-direction: column;
+  padding: var(--tk-gr-picker-padding, 0.3em 0.6em 0.6em);
+  border: 1px solid var(--tk-gr-border, color-mix(in srgb, currentColor 25%, transparent));
+  border-radius: var(--tk-gr-radius, 4px);
+  background: var(--tk-gr-picker-bg, transparent);
+}
+.tk-gr-pk-channel {
+  display: grid;
+  grid-template-columns: var(--tk-gr-picker-label-width, 5.2em) minmax(0, 1fr);
+  align-items: center;
+  gap: 0.5em;
+}
+.tk-gr-pk-label {
+  color: var(--tk-gr-mark-fg, color-mix(in srgb, currentColor 75%, transparent));
+}
+/* The whole row is the target, at least 44px tall; inset by half a thumb, so the thumb stays inside at the ends */
+.tk-gr-pk-slider {
+  display: flex;
+  align-items: center;
+  height: var(--tk-gr-picker-target, 44px);
+  padding-inline: calc(var(--tk-gr-picker-thumb, 24px) / 2);
+  cursor: pointer;
+  outline: none;
+  user-select: none;
+  /* A sideways drag moves the thumb; a vertical swipe still scrolls the page */
+  touch-action: pan-y;
+}
+.tk-gr-pk-track {
+  position: relative;
+  flex: 1;
+  height: var(--tk-gr-picker-track, 14px);
+  border-radius: var(--tk-gr-picker-track-radius, 7px);
+  box-shadow: inset 0 0 0 1px var(--tk-gr-border, color-mix(in srgb, currentColor 25%, transparent));
+}
+/* Chroma past sRGB's gamut at this lightness and hue: there, the color stays at the edge */
+.tk-gr-pk-past {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  border-radius: 0 var(--tk-gr-picker-track-radius, 7px) var(--tk-gr-picker-track-radius, 7px) 0;
+  background: repeating-linear-gradient(-45deg, var(--tk-gr-picker-past, rgb(128 128 128 / 0.7)) 0 2px, transparent 2px 6px);
+}
+.tk-gr-pk-thumb {
+  position: absolute;
+  top: 50%;
+  width: var(--tk-gr-picker-thumb, 24px);
+  height: var(--tk-gr-picker-thumb, 24px);
+  box-sizing: border-box;
+  transform: translate(-50%, -50%);
+  border: 3px solid var(--tk-gr-handle-border, white);
+  border-radius: 50%;
+  box-shadow: 0 1px 3px rgb(0 0 0 / 0.5);
+  pointer-events: none;
+}
+.tk-gr-pk-slider:focus-visible .tk-gr-pk-thumb {
+  outline: 2px solid var(--tk-gr-selected, Highlight);
+  outline-offset: 2px;
+}
+.tk-gr-pk-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--tk-gr-gap, 0.5em);
+  margin-top: 0.3em;
+}
+.tk-gr-pk-hex {
+  width: 6.5em;
+  font-family: var(--tk-gr-mono, ui-monospace, monospace);
+}
+.tk-gr-pk-hex[aria-invalid="true"] {
+  border-color: var(--tk-gr-invalid, #e5484d);
+}
+.tk-gr-pk-dropper {
+  display: inline-flex;
+  align-items: center;
+}
+.tk-gr-pk-swatches {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35em;
+}
+.tk-gr-pk-swatch {
+  width: var(--tk-gr-picker-swatch, 1.8em);
+  height: var(--tk-gr-picker-swatch, 1.8em);
+  margin: 0;
+  padding: 0;
+  border: 1px solid var(--tk-gr-border, color-mix(in srgb, currentColor 25%, transparent));
+  border-radius: var(--tk-gr-radius, 4px);
+  cursor: pointer;
+}
+.tk-gr-pk-swatch:focus-visible {
+  outline: 2px solid var(--tk-gr-control-focus, var(--tk-tg-focus, currentColor));
+  outline-offset: 1px;
 }
 .tk-gr-stop input[type="number"] {
   width: 6em;

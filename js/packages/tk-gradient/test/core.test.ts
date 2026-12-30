@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import {
-  PRESETS, colorAt, contrast, crop, cssGradient, forTheme, lookup, minContrast, mix, parseHex, position, rampCodec, resolve,
-  reversed, same, sameRamp, sample, valueAt, type Gradient, type Presets, type Scale,
+  PRESETS, colorAt, contrast, crop, cssGradient, forTheme, fromOklch, isHex, lookup, maxChroma, minContrast, mix, oklch,
+  parseHex, position, rampCodec, resolve, reversed, same, sameRamp, sample, toHex, valueAt, type Gradient, type Presets,
+  type Scale,
 } from '../src/core.js'
 
 const BW: Gradient = { stops: [[0, '#000000'], [1, '#ffffff']] }
@@ -16,6 +17,56 @@ describe('mix', () => {
     ['oklch', ['#636363', '#ba00c2', '#f99500', '#c66356']],
   ] as const)('halfway, in %s', (space, want) => {
     expect(pairs.map(([a, b]) => mix(a, b, 0.5, space))).toEqual(want)
+  })
+})
+
+describe('oklch, fromOklch, maxChroma', () => {
+  const round = (xs: readonly number[], places: number) => xs.map(x => +x.toFixed(places))
+
+  it('oklch: lightness, chroma and hue in degrees; a gray has chroma and hue 0', () => {
+    expect(['#ff0000', '#00ff00', '#0000ff', '#ff00ff', '#ffffff', '#000000', '#808080', '#5b63b0'].map(h => round(oklch(h), 4))).toEqual([
+      [0.628, 0.2577, 29.2339],
+      [0.8664, 0.2948, 142.4953],
+      [0.452, 0.3132, 264.052],
+      [0.7017, 0.3225, 328.3634],
+      [1, 0, 0],
+      [0, 0, 0],
+      [0.5999, 0, 0],
+      [0.5296, 0.1203, 276.9878],
+    ])
+  })
+
+  it('fromOklch undoes oklch exactly, on sRGB\'s corners and 20,000 random colors', () => {
+    let seed = 1
+    const rand = () => (seed = (seed * 16807) % 2147483647) / 2147483647
+    const hexes = [
+      '#000000', '#ff0000', '#00ff00', '#0000ff', '#ffff00', '#00ffff', '#ff00ff', '#ffffff',
+      ...Array.from({ length: 20000 }, () => toHex([rand() * 255, rand() * 255, rand() * 255])),
+    ]
+    expect(hexes.filter(h => fromOklch(oklch(h)) !== h)).toEqual([])
+  })
+
+  it('out of gamut, fromOklch reduces chroma to the edge, keeping lightness and hue', () => {
+    const lchs: [number, number, number][] = [[0.9, 0.3, 140], [0.5, 0.33, 30], [0.95, 0.2, 250], [0.2, 0.3, 300]]
+    expect(lchs.map(lch => {
+      const hex = fromOklch(lch)
+      const [L, C, H] = oklch(hex)
+      return [hex, +L.toFixed(2), +H.toFixed(0), Math.abs(C - maxChroma(lch[0], lch[2])) < 1e-3]
+    })).toEqual([
+      ['#89ff6d', 0.9, 140, true],
+      ['#bb0c00', 0.5, 30, true],
+      ['#e2f0ff', 0.95, 250, true],
+      ['#1f003e', 0.2, 300, true],
+    ])
+  })
+
+  it('maxChroma: the gamut\'s edge at a lightness and hue; 0 at black and white', () => {
+    const at: [number, number][] = [[0.5, 0], [0.7, 140], [0.9, 140], [0.6, 300], [0.3, 265], [0.99, 100], [0, 30], [1, 30]]
+    expect(at.map(([L, H]) => +maxChroma(L, H).toFixed(4))).toEqual([0.2027, 0.2253, 0.2137, 0.2583, 0.2059, 0.0223, 0, 0])
+  })
+
+  it('isHex: #rgb or #rrggbb, the # optional, any case', () => {
+    expect(['#f00', 'F00', '#ff0000', 'aBcDeF', '#ff00', '#gg0000', '', '#'].map(isHex)).toEqual([true, true, true, true, false, false, false, false])
   })
 })
 

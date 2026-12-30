@@ -99,3 +99,19 @@ Picker:
   - jc-taxes gets the picker on its next pin bump, with nothing to change.
 
 [EyeDropper API]: https://developer.mozilla.org/en-US/docs/Web/API/EyeDropper_API
+
+## Outcome
+
+Built as designed, in `ColorPicker.tsx`, with the editor's swatch button in place of `<input type="color">`.
+
+- **Lazy**: the editor `import()`s the picker when a pointer comes over the swatch button, or focus does, and renders it in `Suspense`. Its OKLCH math lives in `src/oklch.ts`, which only the picker imports, so a bundler puts it in the picker's chunk; `src/color.ts` holds the hex and OKLab conversions both use. `core` re-exports `oklch`, `fromOklch`, `maxChroma` and `isHex`, and nothing in the index pulls the picker in. In an app build (Rollup, as path's Vite 5): the editor went from 7053 to 7386 B gzipped (the swatch button, the lazy wiring, and a little glue for the shared helpers), the picker is a 3255 B chunk of its own, and `core` alone is 2669 B.
+- **`tk-gradient/picker`** exports `ColorPicker`, with `onClose`, `id` and `className` besides the spec's props (the editor uses them for Escape and `aria-controls`).
+- **Different from the spec**:
+  - `maxChroma` bisects to 1e-5, not 1e-4, and allows 1e-6 of float error in each linear channel, so every sRGB hex round-trips through `oklch` and `fromOklch` (20,000 random colors and the corners, in a test).
+  - A touch on a slider sets nothing until it moves more than 4px sideways, or lifts as a tap, so a vertical swipe across the picker scrolls the page.
+  - It also closes when the selection clears (a preset chosen), rather than reopening with the next stop selected.
+  - A slider's `'start'` goes out at pointer down or the first keydown, as the table says, so a move that changes nothing (hue at chroma 0) is an empty pair, as a click on a handle already is.
+- **Verified**:
+  - 90 tests in tk-gradient: 36 for the core (the conversions, round trips, out-of-gamut colors, and `maxChroma`), 14 for the picker, and the editor's tests rewritten to edit colors through the hex field.
+  - Desktop Chrome: a hue drag and the bar, ⌘Z and ⇧⌘Z with the sliders following, typing a hex, and Escape from a slider or the hex field.
+  - Pixel 7 emulation (Playwright, touch by CDP): a vertical swipe starting on the hue track scrolled the page 163px and changed nothing, and during a sideways drag the swatch, the hex field and the bar changed with it (188°, then 77°).
