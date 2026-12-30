@@ -2,8 +2,9 @@
 import { act, cleanup, createEvent, fireEvent, render, screen } from '@testing-library/react'
 import { userEvent } from '@testing-library/user-event'
 import { useState, type ReactNode } from 'react'
+import { useUndoable } from 'undo-redo-versions/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { GradientEditor, PRESETS, type GradientEditorProps, type Ramp, type Undo } from '../src/index.js'
+import { GradientEditor, PRESETS, sameRamp, type GradientEditorProps, type Ramp, type Undo } from '../src/index.js'
 
 const BW: Ramp = { stops: [[0, '#000000'], [1, '#ffffff']], space: 'rgb' }
 const THREE: Ramp = { stops: [[0, '#000000'], [0.5, '#ff0000'], [1, '#ffffff']], space: 'rgb' }
@@ -35,6 +36,13 @@ function Undoable({ start, ...props }: Omit<GradientEditorProps, 'value' | 'onCh
     canRedo: at < past.length - 1,
   }
   return <GradientEditor value={past[at]!} onChange={r => setHistory(h => ({ past: [...h.past.slice(0, h.at + 1), r], at: h.at + 1 }))} undo={undo} {...props} />
+}
+
+/** undo-redo-versions' history, as a site wires it */
+function WithHook({ start, ...props }: Omit<GradientEditorProps, 'value' | 'onChange' | 'undo' | 'onGesture'> & { start: Ramp }) {
+  const [ramp, setRamp] = useState(start)
+  const h = useUndoable(ramp, setRamp, { equals: sameRamp })
+  return <GradientEditor value={ramp} onChange={setRamp} onGesture={h.gesture} undo={h} {...props} />
 }
 
 /** Each handle's value and color, from its ARIA attributes, as the editor shows them */
@@ -379,7 +387,7 @@ describe('gestures', () => {
     ])
   })
 
-  it('a click on the bar, add, remove, reverse and a preset are one change each, outside any gesture', async () => {
+  it('a click on the bar, add, remove, reverse and a preset are one change each, in a gesture of its own', async () => {
     const user = userEvent.setup()
     render(<Harness start={THREE} presets={PRESETS} reverse gestures />)
     await user.pointer({ target: bar(), coords: { clientX: 150 }, keys: '[MouseLeft]' })
@@ -387,7 +395,7 @@ describe('gestures', () => {
     await user.click(screen.getByRole('button', { name: 'Remove this stop' }))
     await user.click(screen.getByRole('button', { name: 'Reverse' }))
     await user.selectOptions(screen.getByLabelText('Preset'), 'magma')
-    expect(events).toEqual(['change', 'change', 'change', 'change', 'change'])
+    expect(events).toEqual(Array(5).fill(['start', 'change', 'end']).flat())
   })
 
   it('an unmount mid-drag ends the gesture, and the drag', () => {
@@ -407,11 +415,30 @@ describe('gestures', () => {
     // The picker hasn't sent `change` (it's still open) when "+" is clicked
     fireEvent.input(screen.getByLabelText('Stop color'), { target: { value: '#0000ff' } })
     await userEvent.setup().click(screen.getByRole('button', { name: 'Add a stop' }))
-    expect(events).toEqual(['start', 'change', 'end', 'change'])
+    expect(events).toEqual(['start', 'change', 'end', 'start', 'change', 'end'])
   })
 })
 
 describe('undo', () => {
+  it('with undo-redo-versions: a color picked, then "+" at once, are two steps', async () => {
+    render(<WithHook start={THREE} />)
+    act(() => screen.getAllByRole('slider')[1]!.focus())
+    const color = screen.getByLabelText('Stop color')
+    fireEvent.input(color, { target: { value: '#0000ff' } })
+    // The picker closes, and the click that closed it lands on "+" within the hook's 50 ms grace
+    fireEvent(color, new Event('change', { bubbles: true }))
+    await userEvent.setup().click(screen.getByRole('button', { name: 'Add a stop' }))
+    const added = stops()
+    await userEvent.setup().click(screen.getByRole('button', { name: /^Undo/ }))
+    const once = stops()
+    await userEvent.setup().click(screen.getByRole('button', { name: /^Undo/ }))
+    expect([added, once, stops()]).toEqual([
+      [[0, '#000000'], [0.25, '#000080'], [0.5, '#0000ff'], [1, '#ffffff']],
+      [[0, '#000000'], [0.5, '#0000ff'], [1, '#ffffff']],
+      [[0, '#000000'], [0.5, '#ff0000'], [1, '#ffffff']],
+    ])
+  })
+
   it('shows ↶ and ↷, disabled when they can\'t act, with tips', () => {
     const undo: Undo = { undo: () => {}, redo: () => {}, canUndo: true, canRedo: false }
     render(<GradientEditor value={THREE} onChange={() => {}} undo={undo} />)

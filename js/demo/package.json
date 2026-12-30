@@ -15,13 +15,14 @@
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "tk-catalog": "workspace:*",
+    "tk-gradient": "workspace:*",
+    "tk-keyframes": "workspace:*",
     "tk-movie": "workspace:*",
     "tk-multi-select": "workspace:*",
     "tk-replay": "workspace:*",
-    "tk-gradient": "workspace:*",
-    "tk-keyframes": "workspace:*",
     "tk-toggle": "workspace:*",
-    "tk-tooltip": "workspace:*"
+    "tk-tooltip": "workspace:*",
+    "undo-redo-versions": "https://github.com/runsascoded/undo-redo-versions#89baf906d47255b81c5d013f24d9dde95e05fc41"
   },
   "devDependencies": {
     "@types/node": "^26.6.12",

@@ -1,10 +1,11 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useState } from 'react'
 import {
   GradientEditor, PRESETS, colorAt, crop, forTheme, rampCodec, resolve, sameRamp, type Presets, type Ramp, type Scale,
-  type Themed, type Gradient, type Undo,
+  type Themed, type Gradient,
 } from 'tk-gradient'
 import 'tk-gradient/style.css'
 import { Tooltip } from 'tk-tooltip'
+import { useUndoable } from 'undo-redo-versions/react'
 
 /** Whether the page is dark: the scheme the demo picked, or the system's */
 function useDark(scheme: string): boolean {
@@ -17,50 +18,6 @@ function useDark(scheme: string): boolean {
     return () => m.removeEventListener('change', on)
   }, [])
   return scheme === 'light dark' ? system : scheme === 'dark'
-}
-
-/** A stand-in for undo-redo-versions' `useUndoable`: each edit is one step, and so is each gesture's (a drag, a held
- *  key) */
-function useHistory(value: Ramp, setValue: (r: Ramp) => void): Undo & {
-  onChange: (r: Ramp) => void
-  gesture: (phase: 'start' | 'end') => void
-} {
-  const [{ past, future }, setStacks] = useState<{ past: Ramp[], future: Ramp[] }>({ past: [], future: [] })
-  // The value as of the last change, which may not have rendered yet, and as the open gesture started
-  const latest = useRef(value)
-  latest.current = value
-  const began = useRef<Ramp | null>(null)
-  const push = (r: Ramp) => setStacks(s => ({ past: [...s.past, r], future: [] }))
-  return {
-    onChange: r => {
-      if (began.current === null) push(latest.current)
-      latest.current = r
-      setValue(r)
-    },
-    gesture: phase => {
-      if (phase === 'start') {
-        began.current = latest.current
-        return
-      }
-      const from = began.current
-      began.current = null
-      if (from !== null && !sameRamp(from, latest.current)) push(from)
-    },
-    undo: () => {
-      const r = past.at(-1)
-      if (r === undefined) return
-      setStacks({ past: past.slice(0, -1), future: [latest.current, ...future] })
-      setValue(r)
-    },
-    redo: () => {
-      const r = future[0]
-      if (r === undefined) return
-      setStacks({ past: [...past, latest.current], future: future.slice(1) })
-      setValue(r)
-    },
-    canUndo: past.length > 0,
-    canRedo: future.length > 0,
-  }
 }
 
 /** A ramp's value in a URL, as a link would carry it */
@@ -80,7 +37,7 @@ const pathCodec = rampCodec({ init: 'shades', presets: PATH_PRESETS })
 
 function Years({ dark }: { dark: boolean }) {
   const [ramp, setRamp] = useState<Ramp>('shades')
-  const h = useHistory(ramp, setRamp)
+  const h = useUndoable(ramp, setRamp, { equals: sameRamp })
   const along = { domain: YEARS }
   const g = resolve(ramp, PATH_PRESETS, { dark, ...along })
   const years = Array.from({ length: YEARS[1] - YEARS[0] + 1 }, (_, i) => YEARS[0] + i)
@@ -95,7 +52,7 @@ function Years({ dark }: { dark: boolean }) {
       </p>
       <GradientEditor
         value={ramp}
-        onChange={h.onChange}
+        onChange={setRamp}
         onGesture={h.gesture}
         undo={h}
         presets={PATH_PRESETS}
@@ -142,7 +99,7 @@ function Dollars({ dark }: { dark: boolean }) {
   const initial = forTheme(JC, dark)
   const codec = rampCodec({ init: initial, space: 'rgb' })
   const [ramp, setRamp] = useState<Ramp>(initial)
-  const h = useHistory(ramp, setRamp)
+  const h = useUndoable(ramp, setRamp, { equals: sameRamp })
   const [scale, setScale] = useState<Scale>('sqrt')
   // The site's choice: a ramp still at one theme's default follows the theme; an edited one stays
   useEffect(() => {
@@ -157,7 +114,7 @@ function Dollars({ dark }: { dark: boolean }) {
       </p>
       <GradientEditor
         value={ramp}
-        onChange={h.onChange}
+        onChange={setRamp}
         onGesture={h.gesture}
         undo={h}
         presets={{}}
