@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
+  <!-- a kit of parts: tooltip, toggle, gradient -->
+  <defs>
+    <linearGradient id="tk" x1="0" x2="1"><stop offset="0" stop-color="#2dd4bf"/><stop offset=".5" stop-color="#facc15"/><stop offset="1" stop-color="#f43f5e"/></linearGradient>
+  </defs>
+  <path d="M5 2 H27 A2.5 2.5 0 0 1 29.5 4.5 V9 A2.5 2.5 0 0 1 27 11.5 H18.5 L16 14.5 L13.5 11.5 H5 A2.5 2.5 0 0 1 2.5 9 V4.5 A2.5 2.5 0 0 1 5 2 Z" fill="#94a3b8"/>
+  <rect x="2.5" y="17" width="27" height="6.5" rx="3.25" fill="#334155"/>
+  <rect x="16" y="17" width="13.5" height="6.5" rx="3.25" fill="#38bdf8"/>
+  <rect x="2.5" y="26" width="27" height="4" rx="2" fill="url(#tk)"/>
+</svg>
