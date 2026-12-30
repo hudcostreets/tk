@@ -88,7 +88,7 @@ A preset's stops are fractions of the bar, so on a domain of years they fall bet
 
 After an undo or redo, the selected stop stays selected if its index is still there. Focus stays where it was, if that's still in the editor and enabled; otherwise it goes to the selected stop's handle, or to the bar, so another ⌘Z still lands in the editor.
 
-With [undo-redo-versions]' `useUndoable` (`undo-redo-versions/react`), `sameRamp` as its `equals`:
+With [undo-redo-versions]' `useUndoable` (`undo-redo-versions/react`), `sameRamp` as its `equals`. Its default `debounce` is fine: each edit comes in a gesture of its own, whose `'start'` commits the one before, so two quick edits stay two steps:
 
 ```tsx
 const h = useUndoable(ramp, setRamp, { equals: sameRamp })
