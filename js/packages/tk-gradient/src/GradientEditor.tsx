@@ -194,6 +194,16 @@ export function GradientEditor({
     gesture.current = null
     report.current?.('end')
   }
+  /** Every change comes between a `'start'` and an `'end'`: a gesture's many, or an edit's one, so a history can draw
+   *  each step's edges exactly. A history that commits a gesture a moment after its end (undo-redo-versions waits 50 ms,
+   *  for the gesture's last change to render) would otherwise fold an edit made just after it into the same step: a
+   *  color picked, then "+" clicked as the picker closes. */
+  function change(next: Ramp) {
+    if (gesture.current !== null) return onChange(next)
+    report.current?.('start')
+    onChange(next)
+    report.current?.('end')
+  }
   const heldKey = useRef<string | null>(null)
   const stopDrag = useRef<(() => void) | null>(null)
   useEffect(() => () => {
@@ -284,7 +294,7 @@ export function GradientEditor({
     const ordered = sorted({ stops: next })
     latest.current = { stops: ordered, preset: false }
     const at = ordered.indexOf(stop)
-    onChange({ stops: ordered, ...g.space ? { space: g.space } : {} })
+    change({ stops: ordered, ...g.space ? { space: g.space } : {} })
     setSelected(at)
     return at
   }
@@ -305,7 +315,7 @@ export function GradientEditor({
     const { base, at } = own()
     if (base.length <= 2) return
     const j = at(i)
-    onChange({ ...g, stops: base.filter((_, k) => k !== j) })
+    change({ ...g, stops: base.filter((_, k) => k !== j) })
     const next = min(j, base.length - 2)
     setSelected(next)
     refocus.current = next
@@ -436,7 +446,7 @@ export function GradientEditor({
         {showPresets && (
           <label>
             <span>Preset</span>
-            <select className="tk-gr-control" value={named?.name ?? ''} onChange={e => { finish(); setSelected(null); onChange(e.target.value) }}>
+            <select className="tk-gr-control" value={named?.name ?? ''} onChange={e => { finish(); setSelected(null); change(e.target.value) }}>
               {!named && <option value="" disabled>Custom</option>}
               {Object.keys(presets).map(name => <option key={name} value={name}>{name}</option>)}
             </select>
@@ -453,21 +463,21 @@ export function GradientEditor({
               const n = stops.length
               if (named) {
                 setSelected(s => s === null ? null : n - 1 - s)
-                onChange(named.reversed ? named.name : `${named.name}_r`)
+                change(named.reversed ? named.name : `${named.name}_r`)
                 return
               }
               // Reversed along a sqrt or log scale, stops fall between the step's values: they land on them, in their colors
               const r = reversed(g, along)
               const { stops: rs, at } = onGrid(sorted(r))
               setSelected(s => s === null ? null : at[n - 1 - s]!)
-              onChange({ ...r, stops: rs })
+              change({ ...r, stops: rs })
             }}
           >⇄</button>
         ))}
         {spaces && (
           <label>
             <span>Mix in</span>
-            <select className="tk-gr-control" value={g.space ?? 'oklab'} onChange={e => { finish(); onChange({ stops: own().base, space: e.target.value as Space }) }}>
+            <select className="tk-gr-control" value={g.space ?? 'oklab'} onChange={e => { finish(); change({ stops: own().base, space: e.target.value as Space }) }}>
               {SPACES.map(s => <option key={s} value={s}>{s === 'rgb' ? 'sRGB' : s === 'oklab' ? 'OKLab' : 'OKLCH'}</option>)}
             </select>
           </label>
@@ -482,7 +492,7 @@ export function GradientEditor({
         )}
         {tip('Add a stop', <button type="button" className="tk-gr-control" aria-label="Add a stop" {...Tip ? {} : { title: 'Add a stop' }} onClick={add}>+</button>)}
         {reset && tip('Back to the default', (
-          <button type="button" className="tk-gr-control" aria-label="Reset" {...Tip ? {} : { title: 'Back to the default' }} onClick={() => { finish(); onChange(initial) }}>↺</button>
+          <button type="button" className="tk-gr-control" aria-label="Reset" {...Tip ? {} : { title: 'Back to the default' }} onClick={() => { finish(); change(initial) }}>↺</button>
         ))}
         {undo && tip(undoTip, (
           <button type="button" className="tk-gr-control" aria-label="Undo" {...Tip ? {} : { title: undoTip }} disabled={!undo.canUndo} onClick={() => history('undo')}>↶</button>

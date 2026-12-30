@@ -38,6 +38,7 @@
     "@types/react-dom": "^19.3.0",
     "happy-dom": "^21.0.4",
     "react": "^19.3.1",
-    "react-dom": "^19.3.1"
+    "react-dom": "^19.3.1",
+    "undo-redo-versions": "https://github.com/runsascoded/undo-redo-versions#89baf906d47255b81c5d013f24d9dde95e05fc41"
   }
 }

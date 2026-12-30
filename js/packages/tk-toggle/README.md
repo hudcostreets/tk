@@ -43,6 +43,8 @@ Anything else, such as `className`, `aria-label`, `disabled` (the whole group) o
 | `disabled` | Shown, but can't be picked. Its `tip` can say why, and still opens on hover, and on keyboard focus: the radio is `aria-disabled`, not `disabled`, so arrow keys still reach it, and screen readers say it's unavailable. Better than leaving an option out: a toggle that keeps its options keeps its width, so the buttons don't move under the pointer |
 | `className` | A class for the option's `<label>`, which also has `data-value` |
 
+A picked option keeps focus, on its radio, an `<input>`. A site whose keyboard shortcuts skip any focused `<input>` (so typing in a field doesn't fire them) stops taking them after a click on an option. Skip only text fields: `<input>`s other than checkbox, radio, range, color and button types, `<textarea>`, `<select>` and `[contenteditable]` (found by gify).
+
 ## `ToggleButton`
 
 One on/off button, `<button aria-pressed>`, drawn like one of the joined buttons: a "Notes" or "Annotations" switch, or ▶.

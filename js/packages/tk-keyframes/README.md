@@ -61,6 +61,8 @@ The playhead and the tint follow the clock every animation frame by setting thei
 
 One button per ease (a `tk-toggle` `Toggle`: radios named Linear, Smooth, In, Out and Hold, with tips) for the segment the playhead is in, and with three or more keyframes, that segment's times. Nothing with fewer than two keyframes; no button on for a Bézier ease. Props: `clock`, `keys`, `onChange` (the track with that segment's new ease), `eases` (which to offer, in order), `format`, `Tip` (e.g. `tk-tooltip`'s `Tooltip`; without it, `title`s), `label` ("Ease"). It re-renders every frame the playhead moves, through `usePlayhead(clock)`, which a site can use too: keep the component calling it small.
 
+The ease buttons are radios: a site whose keyboard shortcuts skip any focused `<input>` should skip only text fields, or its shortcuts stop after a click on an ease (see tk-toggle's README).
+
 ## Styling
 
 Set these on the timeline, an ancestor, or `:root`. `tk-keyframes/style.css` `@import`s `tk-toggle/style.css`, for the ease buttons, so a site needn't depend on tk-toggle itself; a bundler that resolves CSS `@import`s from packages (Vite does) is needed.
@@ -75,6 +77,8 @@ Set these on the timeline, an ancestor, or `:root`. `tk-keyframes/style.css` `@i
 | `--tk-kf-playhead` | `#fff` |
 | `--tk-kf-focus` | `Highlight`: a focused handle or diamond |
 | `--tk-kf-mono`, `--tk-kf-muted`, `--tk-kf-fg` | The times: `ui-monospace`, `currentColor` at 65%, and the length's color |
+
+A diamond's rule is `.tk-kf .tk-kf-mark`, two classes, so a site's own `button` styles (`.app button`) don't give it padding, a border or a background; a site styling buttons with more than that has to undo it there.
 
 Classes: `.tk-kf`, `.tk-kf-track`, `.tk-kf-strip`, `.tk-kf-shade`, `.tk-kf-range`, `.tk-kf-seg`, `.tk-kf-playhead`, `.tk-kf-handle` (with `data-end`), `.tk-kf-mark`, `.tk-kf-times`, `.tk-kf-length`, `.tk-kf-ease`, `.tk-kf-span`.
 

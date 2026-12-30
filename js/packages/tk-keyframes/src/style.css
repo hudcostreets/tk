@@ -87,15 +87,23 @@
   outline-offset: 2px;
 }
 /* A keyframe: a diamond on the bottom edge, in a larger touch target */
-.tk-kf-mark {
+/* A diamond's button is only its hit area. Two classes, to outrank a site's own `button` styles (`.app button`), and
+   every box property those tend to set is reset */
+.tk-kf .tk-kf-mark {
   position: absolute;
   bottom: -11px;
+  box-sizing: border-box;
   width: 24px;
   height: 24px;
-  margin-left: -12px;
+  min-width: 0;
+  min-height: 0;
+  margin: 0 0 0 -12px;
   padding: 0;
   border: none;
+  border-radius: 0;
   background: none;
+  box-shadow: none;
+  appearance: none;
   cursor: pointer;
   outline: none;
 }

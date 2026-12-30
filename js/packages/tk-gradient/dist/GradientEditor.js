@@ -91,6 +91,17 @@ export function GradientEditor({ value, onChange, presets: sitePresets, dark = t
         gesture.current = null;
         report.current?.('end');
     }
+    /** Every change comes between a `'start'` and an `'end'`: a gesture's many, or an edit's one, so a history can draw
+     *  each step's edges exactly. A history that commits a gesture a moment after its end (undo-redo-versions waits 50 ms,
+     *  for the gesture's last change to render) would otherwise fold an edit made just after it into the same step: a
+     *  color picked, then "+" clicked as the picker closes. */
+    function change(next) {
+        if (gesture.current !== null)
+            return onChange(next);
+        report.current?.('start');
+        onChange(next);
+        report.current?.('end');
+    }
     const heldKey = useRef(null);
     const stopDrag = useRef(null);
     useEffect(() => () => {
@@ -188,7 +199,7 @@ export function GradientEditor({ value, onChange, presets: sitePresets, dark = t
         const ordered = sorted({ stops: next });
         latest.current = { stops: ordered, preset: false };
         const at = ordered.indexOf(stop);
-        onChange({ stops: ordered, ...g.space ? { space: g.space } : {} });
+        change({ stops: ordered, ...g.space ? { space: g.space } : {} });
         setSelected(at);
         return at;
     }
@@ -211,7 +222,7 @@ export function GradientEditor({ value, onChange, presets: sitePresets, dark = t
         if (base.length <= 2)
             return;
         const j = at(i);
-        onChange({ ...g, stops: base.filter((_, k) => k !== j) });
+        change({ ...g, stops: base.filter((_, k) => k !== j) });
         const next = min(j, base.length - 2);
         setSelected(next);
         refocus.current = next;
@@ -344,20 +355,20 @@ export function GradientEditor({ value, onChange, presets: sitePresets, dark = t
     const [undoTip, redoTip] = mac() ? ['Undo (⌘Z)', 'Redo (⇧⌘Z)'] : ['Undo (Ctrl+Z)', 'Redo (Ctrl+Shift+Z)'];
     const reset = initial !== undefined && !sameRamp(value, initial);
     const stop = current === null ? undefined : stops[current];
-    return (_jsxs("div", { ref: root, className: ['tk-gr', className].filter(Boolean).join(' '), onKeyDown: undo ? onRootKey : undefined, children: [_jsxs("div", { className: "tk-gr-controls", children: [showPresets && (_jsxs("label", { children: [_jsx("span", { children: "Preset" }), _jsxs("select", { className: "tk-gr-control", value: named?.name ?? '', onChange: e => { finish(); setSelected(null); onChange(e.target.value); }, children: [!named && _jsx("option", { value: "", disabled: true, children: "Custom" }), Object.keys(presets).map(name => _jsx("option", { value: name, children: name }, name))] })] })), reverse && tip('Reverse the ramp', (_jsx("button", { type: "button", className: "tk-gr-control", "aria-label": "Reverse", ...Tip ? {} : { title: 'Reverse the ramp' }, onClick: () => {
+    return (_jsxs("div", { ref: root, className: ['tk-gr', className].filter(Boolean).join(' '), onKeyDown: undo ? onRootKey : undefined, children: [_jsxs("div", { className: "tk-gr-controls", children: [showPresets && (_jsxs("label", { children: [_jsx("span", { children: "Preset" }), _jsxs("select", { className: "tk-gr-control", value: named?.name ?? '', onChange: e => { finish(); setSelected(null); change(e.target.value); }, children: [!named && _jsx("option", { value: "", disabled: true, children: "Custom" }), Object.keys(presets).map(name => _jsx("option", { value: name, children: name }, name))] })] })), reverse && tip('Reverse the ramp', (_jsx("button", { type: "button", className: "tk-gr-control", "aria-label": "Reverse", ...Tip ? {} : { title: 'Reverse the ramp' }, onClick: () => {
                             finish();
                             const n = stops.length;
                             if (named) {
                                 setSelected(s => s === null ? null : n - 1 - s);
-                                onChange(named.reversed ? named.name : `${named.name}_r`);
+                                change(named.reversed ? named.name : `${named.name}_r`);
                                 return;
                             }
                             // Reversed along a sqrt or log scale, stops fall between the step's values: they land on them, in their colors
                             const r = reversed(g, along);
                             const { stops: rs, at } = onGrid(sorted(r));
                             setSelected(s => s === null ? null : at[n - 1 - s]);
-                            onChange({ ...r, stops: rs });
-                        }, children: "\u21C4" }))), spaces && (_jsxs("label", { children: [_jsx("span", { children: "Mix in" }), _jsx("select", { className: "tk-gr-control", value: g.space ?? 'oklab', onChange: e => { finish(); onChange({ stops: own().base, space: e.target.value }); }, children: SPACES.map(s => _jsx("option", { value: s, children: s === 'rgb' ? 'sRGB' : s === 'oklab' ? 'OKLab' : 'OKLCH' }, s)) })] })), onScale && (_jsxs("label", { children: [_jsx("span", { children: "Scale" }), _jsx("select", { className: "tk-gr-control", value: scale, onChange: e => onScale(e.target.value), children: SCALES.map(s => _jsx("option", { value: s, children: s }, s)) })] })), tip('Add a stop', _jsx("button", { type: "button", className: "tk-gr-control", "aria-label": "Add a stop", ...Tip ? {} : { title: 'Add a stop' }, onClick: add, children: "+" })), reset && tip('Back to the default', (_jsx("button", { type: "button", className: "tk-gr-control", "aria-label": "Reset", ...Tip ? {} : { title: 'Back to the default' }, onClick: () => { finish(); onChange(initial); }, children: "\u21BA" }))), undo && tip(undoTip, (_jsx("button", { type: "button", className: "tk-gr-control", "aria-label": "Undo", ...Tip ? {} : { title: undoTip }, disabled: !undo.canUndo, onClick: () => history('undo'), children: "\u21B6" }))), undo && tip(redoTip, (_jsx("button", { type: "button", className: "tk-gr-control", "aria-label": "Redo", ...Tip ? {} : { title: redoTip }, disabled: !undo.canRedo, onClick: () => history('redo'), children: "\u21B7" })))] }), _jsx("div", { ref: bar, className: "tk-gr-bar", role: "group", "aria-label": label, ...undo ? { tabIndex: -1 } : {}, style: { background: cssGradient(g, along) }, onClick: onBarClick, onBlur: e => { if (!e.currentTarget.contains(e.relatedTarget))
+                            change({ ...r, stops: rs });
+                        }, children: "\u21C4" }))), spaces && (_jsxs("label", { children: [_jsx("span", { children: "Mix in" }), _jsx("select", { className: "tk-gr-control", value: g.space ?? 'oklab', onChange: e => { finish(); change({ stops: own().base, space: e.target.value }); }, children: SPACES.map(s => _jsx("option", { value: s, children: s === 'rgb' ? 'sRGB' : s === 'oklab' ? 'OKLab' : 'OKLCH' }, s)) })] })), onScale && (_jsxs("label", { children: [_jsx("span", { children: "Scale" }), _jsx("select", { className: "tk-gr-control", value: scale, onChange: e => onScale(e.target.value), children: SCALES.map(s => _jsx("option", { value: s, children: s }, s)) })] })), tip('Add a stop', _jsx("button", { type: "button", className: "tk-gr-control", "aria-label": "Add a stop", ...Tip ? {} : { title: 'Add a stop' }, onClick: add, children: "+" })), reset && tip('Back to the default', (_jsx("button", { type: "button", className: "tk-gr-control", "aria-label": "Reset", ...Tip ? {} : { title: 'Back to the default' }, onClick: () => { finish(); change(initial); }, children: "\u21BA" }))), undo && tip(undoTip, (_jsx("button", { type: "button", className: "tk-gr-control", "aria-label": "Undo", ...Tip ? {} : { title: undoTip }, disabled: !undo.canUndo, onClick: () => history('undo'), children: "\u21B6" }))), undo && tip(redoTip, (_jsx("button", { type: "button", className: "tk-gr-control", "aria-label": "Redo", ...Tip ? {} : { title: redoTip }, disabled: !undo.canRedo, onClick: () => history('redo'), children: "\u21B7" })))] }), _jsx("div", { ref: bar, className: "tk-gr-bar", role: "group", "aria-label": label, ...undo ? { tabIndex: -1 } : {}, style: { background: cssGradient(g, along) }, onClick: onBarClick, onBlur: e => { if (!e.currentTarget.contains(e.relatedTarget))
                     finish('key'); }, children: stops.map(([v, c], i) => tip(fmt(v), (_jsx("span", { ref: el => { handles.current[i] = el; }, className: "tk-gr-handle", role: "slider", tabIndex: 0, "aria-label": `Stop ${i + 1} of ${stops.length}, ${normalHex(c)}`, "aria-valuemin": lo, "aria-valuemax": hi, "aria-valuenow": v, "aria-valuetext": fmt(v), ...Tip ? {} : { title: fmt(v) }, ...i === current ? { 'data-selected': '' } : {}, style: { left: pct(position(v, along)), background: normalHex(c) }, onPointerDown: e => onHandleDown(i, e), onClick: e => e.stopPropagation(), onFocus: () => setSelected(i), onKeyDown: e => onHandleKey(i, e), onKeyUp: onHandleKeyUp }, i)), i)) }), marks?.length ? (_jsx("div", { className: "tk-gr-marks", children: checked.map((m, k) => (_jsx("span", { className: "tk-gr-mark", ...m.low ? { 'data-low-contrast': '' } : {}, ...end(m.value) ? { 'data-end': end(m.value) } : {}, style: { left: pct(position(m.value, along)) }, children: 'label' in m ? m.label : null }, k))) })) : null, floors.length > 0 && (_jsx("div", { className: "tk-gr-warnings", children: runs.map((run, k) => {
                     const [p0, p1] = [position(run[0].value, along), position(run.at(-1).value, along)];
                     const text = warning(run);
