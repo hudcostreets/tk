@@ -3,6 +3,7 @@
   "references": [
     { "path": "./packages/tk-catalog" },
     { "path": "./packages/tk-cfw" },
+    { "path": "./packages/tk-d1" },
     { "path": "./packages/tk-gradient" },
     { "path": "./packages/tk-keyframes" },
     { "path": "./packages/tk-movie" },

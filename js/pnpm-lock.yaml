@@ -102,6 +102,12 @@ importers:
 
   packages/tk-cfw: {}
 
+  packages/tk-d1:
+    devDependencies:
+      '@types/node':
+        specifier: ^26.6.12
+        version: 26.6.12
+
   packages/tk-gradient:
     devDependencies:
       '@testing-library/react':

@@ -6,13 +6,14 @@ Small packages for things that kept getting copied between [Hudson County Comple
 
 Each project that uses it keeps its own repo, infrastructure and credentials. This repo only holds libraries, and consumers pin them by commit.
 
-**Status:** [`tk-cfw`], [`tk-multi-select`], [`tk-tooltip`], [`tk-toggle`], [`tk-catalog`], [`tk-og`], [`tk-replay`], [`tk-movie`], [`tk-gradient`] and [`tk-keyframes`] are built.
+**Status:** [`tk-cfw`], [`tk-multi-select`], [`tk-tooltip`], [`tk-toggle`], [`tk-catalog`], [`tk-og`], [`tk-replay`], [`tk-movie`], [`tk-gradient`], [`tk-keyframes`] and [`tk-d1`] are built.
 
 ## Packages
 
 | Package | What's in it |
 |---|---|
 | [`tk-cfw`] | For Cloudflare Workers: Slack alerts when something breaks or recovers, a `/health` endpoint, and a clock that starts GitHub Actions workflows on time |
+| [`tk-d1`] | Make a D1 table, or one scope of it, hold given rows, writing only the rows that differ, with an estimate that writes nothing |
 | [`tk-multi-select`] | A React dropdown of checkboxes, with groups that can overlap or nest, an "only" button per row, and a choice of what unchecking the last item does |
 | [`tk-tooltip`] | A React tooltip that also opens on keyboard focus, can be pinned open or target a table cell, and fits use-kbd's and file-tree's tooltip slots |
 | [`tk-toggle`] | A React row of buttons where exactly one is on: native radios, showing icons or text by a site-wide setting, with a tip per option |
@@ -62,6 +63,7 @@ cd demo && pnpm dev  # http://localhost:5445: each component, in each of its set
 [njt] (`tk-cfw`), [path] (`tk-cfw`, `tk-multi-select`). Planned: [ctbk], [hudson-transit], [nj-crashes].
 
 [`tk-cfw`]: js/packages/tk-cfw
+[`tk-d1`]: js/packages/tk-d1
 [`tk-multi-select`]: js/packages/tk-multi-select
 [`tk-tooltip`]: js/packages/tk-tooltip
 [`tk-toggle`]: js/packages/tk-toggle

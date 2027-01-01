@@ -1,5 +1,7 @@
 # `tk-d1`: make a D1 table (or part of one) hold given rows, writing only what differs
 
+**Status:** built 2027-01-01 (`js/packages/tk-d1`), tested on Node's SQLite 3.55. Not yet measured on a real D1 (see "Open").
+
 ## Context
 
 D1 bills rows written, $1 per million past 50M a month, and every index a write touches adds a row. Three HCCS-related projects have each built a way to write only what changed:
@@ -22,7 +24,7 @@ Prior art checked: `sqldiff` (crashes rejected it: it keys on rowid or a declare
 A sync covers a **scope**: rows of one table whose scope columns equal given values (e.g. one file's row groups), or the whole table. It takes the rows the scope should hold and returns SQL statements that, run in one batch:
 
 1. **Upsert** each chunk of rows, passed as one JSON parameter through `json_each`: `INSERT … SELECT … FROM json_each(?) WHERE true ON CONFLICT (scope, key) DO UPDATE SET … WHERE` any column `IS NOT` the new value. New rows are inserted, changed rows updated once, identical rows not written. Needs a UNIQUE index (or primary key) on the scope and key columns.
-2. **Delete** rows in the scope whose key isn't among the rows. Rows are sorted by key in SQLite's order, so each chunk owns a key range, and its delete compares only against its own keys (`NOT IN` a `json_each` of them). A stored row with a NULL key column is always deleted, since the given rows may not have NULL keys.
+2. **Delete** rows in the scope whose key isn't among the rows. Rows are sorted by key in SQLite's order, so each chunk owns a key range, and its delete compares only against its own keys (`NOT IN` a `json_each` of them). A last statement deletes stored rows with a NULL key column, since the given rows may not have NULL keys.
 
 Replaying a sync writes nothing. The prior state is what D1 holds at that moment, so there's no mirror to keep in step and no race with a concurrent sync of the same scope (a batch is a transaction).
 
@@ -47,6 +49,12 @@ runBatch(db: D1Like, stmts: Statement[]): Promise<{ written: number; perStatemen
 - Key columns use the default BINARY collation, and values come in the column's own type: text `'5'` and integer `5` are different values to `IS NOT`.
 - A chunk's JSON is at most `maxChunkBytes` (default 500 kB; D1 allows 2 MB per value). A single row larger than that gets a chunk of its own.
 - One batch is one transaction. Past D1's per-batch limits, a caller splits the statements into several batches and loses atomicity across them.
+
+## As built
+
+- **Numbers:** JavaScript prints an integral double past 2^53 as an integer (`-76825466132366690`), which SQLite reads as that exact INTEGER, not the double it came from, so every sync saw a change. Such values now go as exponent form (`v.toExponential()`), which SQLite reads as the same REAL. 400,000 random doubles (random magnitudes and random bit patterns, subnormals included) then read back equal.
+- **NULL keys:** their delete is its own statement. Folded into the first chunk's delete, the `OR … IS NULL` kept SQLite from using the key range, so that delete read the whole scope.
+- **Query plans** (`EXPLAIN QUERY PLAN`): the upsert scans the chunk's JSON and checks conflicts through the unique index; each delete searches the index by scope and key range; the estimate's update count looks stored rows up by key (`CROSS JOIN`, so SQLite doesn't loop over the scope and re-scan the JSON per row). The deletes' `NOT IN` builds a temporary list (`LIST SUBQUERY`, with a Bloom filter): the open question below.
 
 ## Open: what D1 counts
 
