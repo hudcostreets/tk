@@ -1,0 +1,26 @@
+{
+  "name": "tk-d1",
+  "version": "0.0.0",
+  "description": "Make a D1 table, or part of one, hold given rows, writing only the rows that differ.",
+  "type": "module",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist",
+    "src"
+  ],
+  "sideEffects": false,
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/hudcostreets/tk.git",
+    "directory": "js/packages/tk-d1"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.12"
+  }
+}
