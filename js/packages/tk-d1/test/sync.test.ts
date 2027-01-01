@@ -158,6 +158,23 @@ test('values written directly compare equal to the same values synced: floats, b
   expect((await sync(d1, T, next)).written).toBe(0)
 })
 
+test('an integral double past 2^53 matches what a binding wrote, in REAL, INTEGER, NUMERIC and untyped columns', async () => {
+  const x = -7.682546613236669e16
+  const seen: [string, { inserts: number; updates: number; deletes: number }, number, number][] = []
+  for (const type of ['REAL', 'INTEGER', 'NUMERIC', '']) {
+    const { db, d1 } = local(`CREATE TABLE v (k INTEGER PRIMARY KEY, f ${type})`)
+    db.prepare('INSERT INTO v VALUES (1, ?), (2, ?)').run(x, 2 ** 60)
+    const T: SyncTable = { table: 'v', key: ['k'], cols: ['f'] }
+    const want: Row[] = [[1, x], [2, 2 ** 60]]
+    const est = await estimate(d1, T, want)
+    const { written } = await sync(d1, T, want)
+    const found = Number((db.prepare('SELECT count(*) AS n FROM v WHERE f IN (?, ?)').get(x, 2 ** 60) as { n: number }).n)
+    seen.push([type || 'untyped', est, written, found])
+  }
+  const none = { inserts: 0, updates: 0, deletes: 0 }
+  expect(seen).toEqual([['REAL', none, 0, 2], ['INTEGER', none, 0, 2], ['NUMERIC', none, 0, 2], ['untyped', none, 0, 2]])
+})
+
 test('a stale prior state costs no extra writes: the upsert still compares with what is stored', async () => {
   const { db, d1 } = local(RGS)
   await sync(d1, A, rows(0, 10))

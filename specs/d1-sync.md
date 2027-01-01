@@ -46,13 +46,13 @@ runBatch(db: D1Like, stmts: Statement[]): Promise<{ written: number; perStatemen
 
 ### Limits and assumptions
 
-- Key columns use the default BINARY collation, and values come in the column's own type: text `'5'` and integer `5` are different values to `IS NOT`.
+- Key columns use the default BINARY collation, and values come in the column's own type: text `'5'` and integer `5` are different values to `IS NOT`. The upsert compares after the column's type conversion and the estimate before it, so with a value in another type the estimate counts a change the sync doesn't write.
 - A chunk's JSON is at most `maxChunkBytes` (default 500 kB; D1 allows 2 MB per value). A single row larger than that gets a chunk of its own.
 - One batch is one transaction. Past D1's per-batch limits, a caller splits the statements into several batches and loses atomicity across them.
 
 ## As built
 
-- **Numbers:** JavaScript prints an integral double past 2^53 as an integer (`-76825466132366690`), which SQLite reads as that exact INTEGER, not the double it came from, so every sync saw a change. Such values now go as exponent form (`v.toExponential()`), which SQLite reads as the same REAL. 400,000 random doubles (random magnitudes and random bit patterns, subnormals included) then read back equal.
+- **Numbers:** JavaScript prints an integral double past 2^53 as an integer (`-76825466132366690`), which SQLite's JSON reads as that exact INTEGER, not the double it came from (`…688`). Against a value a binding wrote: in a REAL column the upsert still compares equal (the column converts it) but the estimate counted a change; in an INTEGER, NUMERIC or untyped column the sync wrote once, storing the integer, which a query bound with the same JS number then doesn't find. Such values now go in exponent form (`v.toExponential()`), which SQLite reads as the same double: estimate 0, written 0 and found, in all four column types (`test/sync.test.ts`). pyrmts prints them as integers on purpose, consistently in what it stores and queries with, which works while nothing else writes or queries those columns. 400,000 random doubles (random magnitudes and random bit patterns, subnormals included) read back equal.
 - **NULL keys:** their delete is its own statement. Folded into the first chunk's delete, the `OR … IS NULL` kept SQLite from using the key range, so that delete read the whole scope.
 - **Query plans** (`EXPLAIN QUERY PLAN`): the upsert scans the chunk's JSON and checks conflicts through the unique index; each delete searches the index by scope and key range; the estimate's update count looks stored rows up by key (`CROSS JOIN`, so SQLite doesn't loop over the scope and re-scan the JSON per row). The deletes' `NOT IN` builds a temporary list (`LIST SUBQUERY`, with a Bloom filter): the open question below.
 

@@ -18,7 +18,7 @@ const { written } = await sync(env.DB, table, rows)  // 2
 - **One batch**, so one transaction: readers never see half a sync, and two syncs of one scope end in one of the two states. Replaying a sync writes nothing.
 - **The comparison runs in SQL**, against what the table holds at that moment. Rows go as JSON parameters read through `json_each`, so any number of rows is a few statements. There's no copy of the table to keep in step.
 
-Requirements: a UNIQUE index (or primary key) on exactly the scope and key columns, which the upsert's `ON CONFLICT` uses; key columns with the default BINARY collation; and values in each column's own type (text `'5'` and integer `5` differ).
+Requirements: a UNIQUE index (or primary key) on exactly the scope and key columns, which the upsert's `ON CONFLICT` uses; key columns with the default BINARY collation; and values in each column's own type (text `'5'` and integer `5` differ). The sync compares after a column's type conversion and the estimate before it, so a value in another type makes the estimate count a change the sync doesn't write.
 
 ## When the scope is too big to send whole
 
@@ -35,7 +35,7 @@ The upserts go through the same guarded upsert, so a prior state that's out of d
 
 ## Values
 
-`null`, numbers, `bigint`s (within 64 bits), strings, booleans (stored as 1 and 0) and `Uint8Array`s (BLOBs, sent as hex). Numbers go as JSON, which SQLite parses to the same double: checked on 400,000 random doubles with SQLite 3.55. An integral double past 2^53 goes as a REAL (`1.152921504606847e+18`), since SQLite would read JavaScript's integer form as a different INTEGER.
+`null`, numbers, `bigint`s (within 64 bits), strings, booleans (stored as 1 and 0) and `Uint8Array`s (BLOBs, sent as hex). Numbers go as JSON, which SQLite parses to the same double: checked on 400,000 random doubles with SQLite 3.55. An integral double past 2^53 goes in exponent form (`1.152921504606847e+18`): SQLite would read JavaScript's integer form as a different INTEGER, which an INTEGER or untyped column then stores, and a query bound with the same number doesn't find.
 
 ## Lower level
 
